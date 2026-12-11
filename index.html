@@ -155,6 +155,31 @@
   .item .st.on { color: #7dffb0; }
   #shopMsg { min-height: 22px; font-weight: 800; margin: 8px 0 0; color: #ffe29a; }
 
+  /* ---------- Terrain library + maker ---------- */
+  textarea.codes { width: min(760px, 100%); height: 84px; font: 12px/1.35 monospace; color: #dfe; background: rgba(0,0,0,.35); border: 2px solid rgba(255,255,255,.3); border-radius: 10px; padding: 8px; resize: vertical; }
+  .t-row { display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,.07); border-radius: 12px; padding: 8px 12px; width: min(760px, 100%); margin: 4px 0; text-align: left; }
+  .t-row canvas { background: #0d0b24; border-radius: 8px; flex: none; }
+  .t-row .info { flex: 1; font-weight: 800; }
+  .t-row .info small { display: block; font-weight: 600; opacity: .65; }
+  .mini { font: inherit; font-weight: 800; font-size: 13px; padding: 6px 10px; border-radius: 999px; border: 2px solid rgba(255,255,255,.4); background: rgba(255,255,255,.1); color: #fff; cursor: pointer; }
+  .mini.on { background: #2fbf71; border-color: #7dffb0; }
+  .mini:hover { background: rgba(255,255,255,.22); }
+  #editor { justify-content: flex-start; }
+  .ed-top { display: flex; width: min(1180px, 100%); align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  .ed-top h2 { margin: 0; }
+  .ed-main { display: flex; gap: 12px; width: min(1180px, 100%); margin-top: 10px; align-items: flex-start; }
+  .ed-tools { display: flex; flex-direction: column; gap: 8px; width: 150px; flex: none; }
+  .ed-tools .lab { font-size: 11px; letter-spacing: 2px; opacity: .6; font-weight: 800; text-align: left; margin-top: 4px; }
+  .chip { font: inherit; font-weight: 800; font-size: 14px; color: #fff; padding: 8px 6px; border-radius: 10px; border: 2px dashed rgba(255,255,255,.45); background: rgba(255,255,255,.08); cursor: grab; user-select: none; touch-action: none; }
+  .chip:hover { background: rgba(255,255,255,.18); }
+  .chip.armed { border-style: solid; border-color: #ffd166; background: rgba(255,209,102,.22); }
+  #edWrap { flex: 1; overflow-x: auto; border: 2px solid rgba(255,255,255,.3); border-radius: 12px; background: #0d0b24; min-width: 0; }
+  #edCanvas { display: block; touch-action: none; cursor: crosshair; }
+  .ed-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; width: min(1180px, 100%); margin-top: 10px; }
+  .ed-bar select { font: inherit; font-weight: 700; background: #1d1a3a; color: #fff; border: 2px solid rgba(255,255,255,.4); border-radius: 10px; padding: 6px 8px; }
+  #edStatus { width: min(1180px, 100%); font-size: 13px; opacity: .85; margin-top: 6px; min-height: 18px; }
+  #edGhost { position: fixed; z-index: 99; pointer-events: none; padding: 6px 10px; border-radius: 10px; background: rgba(255,209,102,.9); color: #222; font-weight: 900; display: none; }
+
   /* ---------- Settings ---------- */
   #settings .set-list { width: min(660px, 100%); display: flex; flex-direction: column; gap: 6px; text-align: left; }
   .set-sec { font-size: 12px; letter-spacing: 3px; opacity: .6; font-weight: 800; margin: 12px 0 2px; }
@@ -193,6 +218,7 @@
   <div class="topline">
     <span class="coinbox" id="menuCoins">🪙 0</span>
     <button class="btn alt" id="btnShop" style="padding:7px 18px;font-size:16px">🛒 Shop</button>
+    <button class="btn alt" id="btnTerrain" style="padding:7px 18px;font-size:16px">🧱 Terrain</button>
     <button class="btn alt" id="btnSettings" style="padding:7px 18px;font-size:16px">⚙ Settings</button>
   </div>
   <div class="group">
@@ -220,6 +246,54 @@
   <div id="shopMsg"></div>
   <div class="btn-row"><button class="btn" id="btnShopBack">⬅ Back to menu</button></div>
 </div>
+
+<!-- MY TERRAIN -->
+<div class="overlay" id="terrain">
+  <h2>🧱 My terrain</h2>
+  <div class="sub">Paste terrain codes below (separate several with <b>|</b>) and press <b>Add</b>. Active terrains get mixed into your runs.<br>Build your own in the <b>Terrain maker</b>.</div>
+  <textarea class="codes" id="tCodes" placeholder="WQ1.xxxx | WQ1.yyyy | ..." spellcheck="false"></textarea>
+  <div class="btn-row">
+    <button class="btn" id="tAdd">➕ Add codes</button>
+    <button class="btn alt" id="tMaker">🛠 Open terrain maker</button>
+  </div>
+  <div class="sub" id="tMsg" style="min-height:20px;margin-top:8px"></div>
+  <div class="set-row" style="width:min(760px,100%);margin-bottom:6px"><div class="lb">Use my terrains</div><select id="tFreq"></select></div>
+  <div id="tList"></div>
+  <div class="btn-row">
+    <button class="btn alt" id="tCopyAll">📋 Copy all codes</button>
+    <button class="btn" id="tBack">⬅ Back</button>
+  </div>
+</div>
+
+<!-- TERRAIN MAKER -->
+<div class="overlay" id="editor">
+  <div class="ed-top">
+    <h2>🛠 Terrain maker</h2>
+    <div class="btn-row" style="margin:0">
+      <button class="btn" id="edTest">▶ Playtest</button>
+      <button class="btn alt" id="edAdd">➕ Add to my terrain</button>
+      <button class="btn alt" id="edBack">⬅ Back</button>
+    </div>
+  </div>
+  <div class="ed-main">
+    <div class="ed-tools" id="edTools"></div>
+    <div id="edWrap"><canvas id="edCanvas"></canvas></div>
+  </div>
+  <div class="ed-bar">
+    <button class="mini" id="edShorter">− Shorter</button><span id="edLen" style="font-weight:800"></span><button class="mini" id="edLonger">Longer +</button>
+    <select id="edPreset"></select><button class="mini" id="edApply">Apply shape</button>
+    <button class="mini" id="edSmooth">Smooth</button>
+    <button class="mini" id="edClearItems">Clear obstacles</button>
+  </div>
+  <div id="edStatus"></div>
+  <div class="ed-bar">
+    <textarea class="codes" id="edCode" spellcheck="false" style="height:60px"></textarea>
+    <button class="mini" id="edLoad">Load this code</button>
+    <button class="mini" id="edCopy">📋 Copy code</button>
+  </div>
+  <div class="sub" style="font-size:13px;margin-top:6px">Drag the round handles up/down to shape the floor and ceiling. Drag a tool from the left onto the corridor (or click a tool, then click the corridor). Drag obstacles to move them, drag them off the canvas or double-click to delete.</div>
+</div>
+<div id="edGhost"></div>
 
 <!-- SETTINGS -->
 <div class="overlay" id="settings">
@@ -297,7 +371,7 @@ function load(key, def) { try { const v = localStorage.getItem(key); return v ==
    SETTINGS
    ===================================================================== */
 const DEF_SET = { volume: 70, fastRespawn: false, shake: true, deathFx: true, flash: true, crashText: true, attemptText: true,
-                  bigText: false, fps: false, hitbox: false, autoPause: true, spikeAfter: 8 };
+                  bigText: false, fps: false, hitbox: false, autoPause: true, spikeAfter: 8, difficulty: 1, customFreq: 1 };
 const S = Object.assign({}, DEF_SET);
 try { Object.assign(S, JSON.parse(load('wq_settings', '{}'))); } catch (e) {}
 function saveSettings() { store('wq_settings', JSON.stringify(S)); }
@@ -491,6 +565,7 @@ let w = null, p = null;
 let trail = [], particles = [];
 let run = { score: 0, correct: 0 };
 let shake = 0, deadT = 0, flashT = 0;
+let testing = null;
 let hold = false, keyDown = false, botHold = null, taps = 0;
 const ptrIds = new Set();
 let last = 0, time = 0;
@@ -511,13 +586,20 @@ function nextQuestion() {
    WORLD GENERATION  (corridor = keypoints {x, c (centre), g (gap)})
    ===================================================================== */
 function speedAt(d) { return SPD * Math.min(560, 340 + Math.max(0, d / SPD) * 0.011); }
-function diffAt(x) { return Math.min(1, Math.max(0, x / SPD) / 30000); }
+const DIFFS = [
+  { gap: [2.4, 3.8], first: 2.0, calm: 2.0, d0: 0.0,  start: 450 },   // easy
+  { gap: [0.5, 1.1], first: 0.8, calm: 1.0, d0: 0.35, start: 260 },   // normal
+  { gap: [0.1, 0.5], first: 0.4, calm: 0.6, d0: 0.65, start: 140 },   // hard
+];
+function DF() { return DIFFS[clamp(S.difficulty | 0, 0, 2)]; }
+function diffAt(x) { return Math.min(1, DF().d0 + Math.max(0, x / SPD) / 30000); }
 
 function newWorld() {
   w = { keys: [], events: [], haz: [], blocks: [], gx: 0, gc: MID, gg: 430, lastPat: '', nextEventAt: 0 };
   addKey(-1600, MID, 430);
-  addKey(600, MID, 430);
-  w.nextEventAt = 600 + speedAt(0) * 3;
+  addKey(DF().start, MID, 430);
+  w.nextEventAt = DF().start + speedAt(0) * DF().first;
+  if (testing) w.nextEventAt = Infinity;
   return w;
 }
 function addKey(x, c, g) { w.keys.push({ x, c, g }); w.gx = x; w.gc = c; w.gg = g; }
@@ -612,8 +694,57 @@ const PATTERNS = {
     }
   },
 };
+const WPS = () => Math.max(1, SPD * 0.75);
+function calmBase(len, gT) {       // gently wavy corridor to hang obstacles on; returns [xStart, xEnd]
+  addSeg(rand(260, 340), clamp(MID - w.gc + rand(-40, 40), -120, 120), gT);
+  const xs = w.gx, n = Math.ceil(len / 120);
+  for (let i = 0; i < n; i++) addSeg(120, rand(-0.12, 0.12) * 120, gT);
+  return [xs, w.gx];
+}
+Object.assign(PATTERNS, {
+  saw(d, gT) {             // rapid small zigzags: pure click spam
+    const n = Math.floor(rand(8, 15)), A = rand(MODE.swing ? 70 : 40, MODE.swing ? 100 : 80);
+    let s = Math.random() < 0.5 ? 1 : -1;
+    for (let i = 0; i < n; i++) { s = dirAwayFromEdge(s); addSeg(Math.max(MODE.swing ? 150 : 80, A / (MODE.maxSlope * rand(0.85, 0.98))), s * A, gT); s = -s; }
+  },
+  funnel(d, gT) {          // wavy corridor that squeezes in the middle
+    const n = Math.floor(rand(10, 15)), step = 90, [lo, hi] = bounds(gT);
+    const A = rand(0.1, 0.3) * (hi - lo), ph = rand(0, 6.28), P = rand(700, 1200);
+    const base = clamp(w.gc, lo + A, hi - A), gMin = Math.max(MINGAP + 15, gT * 0.8);
+    for (let i = 0, x = 0; i < n; i++) { x += step; addSeg(step, base + A * Math.sin(ph + 6.283 * x / P) - w.gc, lerp(gT, gMin, Math.sin(Math.PI * i / (n - 1)))); }
+  },
+  drop(d, gT) {            // flat, then a huge dive or climb at full slope, then a tight flat
+    const [lo, hi] = bounds(w.gg);
+    addSeg(rand(250, 400), rand(-10, 10), gT);
+    rampTo(w.gc < (lo + hi) / 2 ? hi - rand(0, 0.1) * (hi - lo) : lo + rand(0, 0.1) * (hi - lo), 0.95, gT);
+    addSeg(rand(300, 500), rand(-12, 12), Math.max(MINGAP + 20, gT * 0.85));
+  },
+  weave(d, gT) {           // pillars alternate between ceiling and floor
+    const gO = Math.max(gT, 270), hF = MODE.swing ? 0.34 : 0.42, ps = WPS();
+    const [xs, xe] = calmBase(rand(900, 1500) * Math.max(1, ps * 0.8), gO);
+    let x = xs + 130, side = Math.random() < 0.5 ? 0 : 1;
+    while (x < xe - 150) { const wd = rand(60, 110); addBlock(x, wd, side, hF * rand(0.9, 1.1)); x += wd + rand(230, 330) * ps; side = 1 - side; }
+  },
+  spikeRun(d, gT) {        // spikes poking out of the walls
+    const gO = Math.max(gT, 260), ps = WPS();
+    const [xs, xe] = calmBase(rand(900, 1500) * Math.max(1, ps * 0.8), gO);
+    let x = xs + 130, side = Math.random() < 0.5 ? 0 : 1;
+    while (x < xe - 150) { const n = Math.random() < 0.35 ? 2 : 1; addSpikes(x, side, n); x += n * 2 * SPIKE_HW + rand(200, 300) * ps; if (Math.random() < 0.65) side = 1 - side; }
+  },
+  gates(d, gT) {           // a ceiling pillar immediately followed by a floor pillar
+    const gO = Math.max(gT, 280), hF = MODE.swing ? 0.36 : 0.46, ps = WPS();
+    const [xs, xe] = calmBase(rand(1000, 1500) * Math.max(1, ps * 0.8), gO);
+    let x = xs + 130, side = Math.random() < 0.5 ? 0 : 1;
+    while (x < xe - 330) {
+      const wd = rand(60, 90); addBlock(x, wd, side, hF);
+      const x2 = x + wd + rand(190, 260) * ps; addBlock(x2, wd, 1 - side, hF);
+      x = x2 + wd + rand(330, 430) * ps; side = Math.random() < 0.5 ? 0 : 1;
+    }
+  },
+});
 function pickPattern(d) {
-  const table = [['zigzag', 3], ['ramp', 2], ['flat', 2], ['stairs', 1.5], ['sine', 2], ['pinch', d > 0.15 ? 1.4 : 0], ['mix', 1.5]];
+  const table = [['zigzag', 3], ['ramp', 2], ['flat', 1.5], ['stairs', 1.5], ['sine', 2], ['pinch', d > 0.15 ? 1.4 : 0], ['mix', 1.5],
+                 ['saw', d > 0.05 ? 2 : 0], ['funnel', d > 0.1 ? 1.5 : 0], ['drop', 1.2], ['weave', d > 0.1 ? 2.2 : 0], ['spikeRun', d > 0.05 ? 2 : 0], ['gates', d > 0.25 ? 1.6 : 0]];
   let tot = 0; table.forEach(t => { if (t[0] !== w.lastPat) tot += t[1]; });
   let r = Math.random() * tot;
   for (const [name, wt] of table) { if (name === w.lastPat) continue; r -= wt; if (r <= 0) return name; }
@@ -623,6 +754,7 @@ function genNormal(len) {
   if (MODE.surface) return genSurface(len);
   const end = w.gx + len;
   while (w.gx < end) {
+    if (maybeCustom()) continue;
     const d = diffAt(w.gx);
     const pat = pickPattern(d);
     w.lastPat = pat;
@@ -633,15 +765,25 @@ function genNormal(len) {
 /* ---------- terrain for Ball / Spider: flat floor + ceiling with spikes and blocks ---------- */
 function addSpike(x, side) {          // side 1 = floor, 0 = ceiling
   if (x > w.gx - 30) return;
+  corr(x - SPIKE_HW); const aT = _top, aB = _bot;
+  corr(x + SPIKE_HW); const bT = _top, bB = _bot;
   corr(x);
-  w.haz.push({ x, y0: side ? _bot : _top, dir: side ? -1 : 1, h: 44, g: 1 });
+  // base sits at the deepest wall point under the spike so it never floats on a slope
+  if (side) { const y0 = Math.max(_bot, aB, bB); w.haz.push({ x, y0, dir: -1, h: 44 + (y0 - _bot), g: 1 }); }
+  else { const y0 = Math.min(_top, aT, bT); w.haz.push({ x, y0, dir: 1, h: 44 + (_top - y0), g: 1 }); }
 }
 function addSpikes(x, side, n) { for (let k = 0; k < n; k++) addSpike(x + k * 2 * SPIKE_HW, side); return n * 2 * SPIKE_HW; }
+function addBlockPx(x0, wd, side, h) {
+  if (x0 + wd > w.gx - 30) return;
+  let gapMin = 1e9, topMax = -1e9, botMin = 1e9;
+  for (const xx of [x0, x0 + wd / 2, x0 + wd]) { corr(xx); gapMin = Math.min(gapMin, _bot - _top); topMax = Math.max(topMax, _top); botMin = Math.min(botMin, _bot); }
+  const hh = Math.max(40, Math.min(gapMin - 120, h));
+  w.blocks.push(side ? { x0, x1: x0 + wd, a: botMin - hh, b: 900, side } : { x0, x1: x0 + wd, a: -200, b: topMax + hh, side });
+}
 function addBlock(x0, wd, side, hFrac) {
   if (x0 + wd > w.gx - 30) return;
   corr(x0 + wd / 2);
-  const gap = _bot - _top, h = Math.max(40, Math.min(gap - 130, hFrac * gap));
-  w.blocks.push(side ? { x0, x1: x0 + wd, a: _bot - h, b: 900, side } : { x0, x1: x0 + wd, a: -200, b: _top + h, side });
+  addBlockPx(x0, wd, side, hFrac * (_bot - _top));
 }
 const SURF = {
   spikes(x, xb, d, ps) { const side = Math.random() < 0.5 ? 0 : 1; const wd = addSpikes(x, side, 1 + Math.floor(Math.random() * (d > 0.4 ? 4 : 3))); return x + wd + rand(260, 420) * ps; },
@@ -667,11 +809,22 @@ const SURF = {
     for (let i = 0; i < k && x < xb; i++) { const wd = rand(70, 130); addBlock(x, wd, side, rand(0.25, 0.45)); x += wd + rand(320, 430) * ps; side = 1 - side; }
     return x;
   },
+  gate(x, xb, d, ps) {      // ceiling block then floor block: flip between them
+    const wd = rand(70, 110), s0 = Math.random() < 0.5 ? 0 : 1;
+    addBlock(x, wd, s0, rand(0.3, 0.42));
+    const x2 = x + wd + rand(300, 380) * ps; addBlock(x2, wd, 1 - s0, rand(0.3, 0.42));
+    return x2 + wd + rand(260, 360) * ps;
+  },
+  canyon(x, xb, d, ps) {    // a very long block: stay on the other side
+    const side = Math.random() < 0.5 ? 0 : 1, wd = rand(420, 700) * Math.max(1, ps * 0.8);
+    addBlock(x, wd, side, rand(0.28, 0.42));
+    return x + wd + rand(260, 380) * ps;
+  },
   longrun(x, xb, d, ps) { const side = Math.random() < 0.5 ? 0 : 1; const wd = addSpikes(x, side, 4 + Math.floor(Math.random() * 3)); return x + wd + rand(280, 400) * ps; },
 };
 let lastSurf = '';
 function pickSurf(d) {
-  const t = [['spikes', 3], ['alt', 2.5], ['block', 2], ['double', d > 0.2 ? 1.5 : 0], ['zigblocks', d > 0.15 ? 1.5 : 0], ['longrun', d > 0.3 ? 1 : 0]];
+  const t = [['spikes', 3], ['alt', 2.5], ['block', 2], ['double', d > 0.2 ? 1.5 : 0], ['zigblocks', d > 0.15 ? 1.5 : 0], ['longrun', d > 0.3 ? 1 : 0], ['gate', d > 0.1 ? 1.6 : 0], ['canyon', d > 0.2 ? 1.2 : 0]];
   let tot = 0; t.forEach(a => { if (a[0] !== lastSurf) tot += a[1]; });
   let r = Math.random() * tot;
   for (const [n, wt] of t) { if (n === lastSurf) continue; r -= wt; if (r <= 0) return n; }
@@ -680,13 +833,17 @@ function pickSurf(d) {
 function genSurface(len) {
   const end = w.gx + len, ps = Math.max(1, SPD * 0.75);
   while (w.gx < end) {
+    if (maybeCustom()) continue;
     const d = diffAt(w.gx);
     const opts = d < 0.25 ? [330, 370, 410] : [270, 310, 350, 390];
     const gT = Math.min(440, opts[Math.floor(Math.random() * opts.length)] * SPEEDCFG.gap);
     addSeg(rand(240, 380), clamp(MID + rand(-35, 35) - w.gc, -90, 90), gT);
-    const secLen = rand(1000, 1700) * Math.max(1, ps * 0.8);
+    const secLen = clamp(rand(1000, 1700) * Math.max(1, ps * 0.8), 520, Math.max(520, end - w.gx - 260));   // stop at the next question
     const x0 = w.gx;
-    addSeg(secLen, rand(-0.03, 0.03) * secLen, gT);
+    if (Math.random() < 0.4) {      // rolling hills
+      const [lo, hi] = bounds(gT), A = rand(30, 60), P = rand(900, 1300), ph = rand(0, 6.28), base = clamp(w.gc, lo + A, hi - A);
+      for (let xx = 0; xx < secLen; ) { xx += 110; addSeg(110, base + A * Math.sin(ph + 6.283 * xx / P) - w.gc, gT); }
+    } else addSeg(secLen, rand(-0.03, 0.03) * secLen, gT);
     let x = x0 + 160; const xb = x0 + secLen - 140;
     while (x < xb - 150) { const name = pickSurf(d); lastSurf = name; x = SURF[name](x, xb, d, ps); }
   }
@@ -697,11 +854,11 @@ function genEvent() {
   const q = nextQuestion();
   const announceX = w.gx;
   const dc = MID - w.gc, dg = BIG - w.gg;
-  const transLen = Math.max(650, (Math.abs(dc) + Math.abs(dg) / 2) / 0.8);
+  const transLen = Math.max(450, (Math.abs(dc) + Math.abs(dg) / 2) / 0.8);
   addKey(w.gx + transLen, MID, BIG);
-  addKey(w.gx + sp * 3.0, MID, BIG);
+  addKey(w.gx + sp * DF().calm, MID, BIG);
   const splitX = w.gx;
-  const tunnelLen = Math.max(1100, sp * 3.2);
+  const tunnelLen = Math.max(950, sp * 2.6);
   addKey(splitX + tunnelLen, MID, BIG);
   const wrong = q.wrong[Math.floor(Math.random() * q.wrong.length)];
   const correctIdx = Math.random() < 0.5 ? 0 : 1;
@@ -748,9 +905,10 @@ function makeTunnelSpikes(ev) {
 }
 
 function genChunk() {
+  if (testing) { genCustom(testing); return; }
   if (w.gx >= w.nextEventAt) {
     genEvent();
-    w.nextEventAt = w.gx + speedAt(w.gx) * rand(2.6, 4.2);
+    w.nextEventAt = w.gx + speedAt(w.gx) * rand(DF().gap[0], DF().gap[1]);
   } else {
     genNormal(Math.max(200, w.nextEventAt - w.gx));
   }
@@ -929,7 +1087,7 @@ function die() {
   if (S.deathFx) spawnCrash(particles, eq('crash').id, p.x, p.y, col);
   stats.streak = 0;
   const sc = currentScore();
-  if (sc > best) { best = sc; store(bestKey(), best); }
+  if (sc > best) { best = sc; if (!testing) store(bestKey(), best); }
   if (sc > stats.bestScore) stats.bestScore = sc;
   sfx.crash();
   refreshHud(true);
@@ -1088,7 +1246,7 @@ function spikeHit(s) {
   if (dx > SPIKE_HW + RW) return false;
   const hh = s.h * s.g;
   const depth = (p.y - s.y0) * s.dir;
-  if (depth > hh + RW) return false;
+  if (depth > hh + RW || depth < -RW) return false;   // above the tip, or on the far side of the spike's base
   const half = SPIKE_HW * (1 - clamp(depth / hh, 0, 1));
   return dx < half + RW * 0.6;
 }
@@ -1099,7 +1257,8 @@ function hit() {
     if (!MODE.surface) { const h = rodHalf(ev, p.x); if (h > 0 && Math.abs(p.y - MID) < h + RW) return true; }
     for (const s of ev.spikes) if (spikeHit(s)) return true;
   }
-  if (MODE.surface) for (const s of w.haz) { if (Math.abs(s.x - p.x) > 100) continue; if (spikeHit(s)) return true; }
+  for (const s of w.haz) { if (Math.abs(s.x - p.x) > 100) continue; if (spikeHit(s)) return true; }
+  if (!MODE.surface) for (const b of w.blocks) { if (p.x + RW > b.x0 && p.x - RW < b.x1 && p.y + RW > b.a && p.y - RW < b.b) return true; }
   return false;
 }
 
@@ -1185,15 +1344,7 @@ function drawWorld(camX) {
   const wallFill = `hsl(${curH},${45 * curS}%,9%)`;
   const edge = `hsl(${(curH + 25) % 360},${100 * curS}%,62%)`;
 
-  ctx.fillStyle = wallFill;
-  ctx.beginPath(); ctx.moveTo(x0, -80);
-  for (let x = x0; x <= x1; x += step) { corr(x); ctx.lineTo(x, _top); }
-  ctx.lineTo(x1, -80); ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(x0, VH + 80);
-  for (let x = x0; x <= x1; x += step) { corr(x); ctx.lineTo(x, _bot); }
-  ctx.lineTo(x1, VH + 80); ctx.closePath(); ctx.fill();
-
-  if (MODE.surface) {
+  {
     for (const b of w.blocks) {
       if (b.x1 < x0 || b.x0 > x1) continue;
       ctx.fillStyle = wallFill; ctx.fillRect(b.x0, b.a, b.x1 - b.x0, b.b - b.a);
@@ -1209,6 +1360,14 @@ function drawWorld(camX) {
       ctx.fillStyle = '#ff2f55'; ctx.fill(); ctx.strokeStyle = '#ffd0d8'; ctx.lineWidth = 2.5; ctx.stroke();
     }
   }
+  ctx.fillStyle = wallFill;
+  ctx.beginPath(); ctx.moveTo(x0, -80);
+  for (let x = x0; x <= x1; x += step) { corr(x); ctx.lineTo(x, _top); }
+  ctx.lineTo(x1, -80); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x0, VH + 80);
+  for (let x = x0; x <= x1; x += step) { corr(x); ctx.lineTo(x, _bot); }
+  ctx.lineTo(x1, VH + 80); ctx.closePath(); ctx.fill();
+
   for (const ev of w.events) {
     if (ev.tunnelEnd < x0 || ev.splitX - 900 > x1) continue;
     for (let t = 0; t < 2; t++) {
@@ -1491,6 +1650,7 @@ function showMenu() {
 
 function pauseGame() {
   if (state !== 'play' && state !== 'dead') return;
+  if (testing) { exitTest(); return; }
   prevState = state; state = 'pause'; ptrIds.clear(); keyDown = false; taps = 0;
   $('pauseInfo').textContent = curSet.name + '  •  ' + MODE.name + '  •  ' + SPEEDCFG.label + '  •  ' + stats.correct + ' of ' + stats.answered + ' correct';
   $('pause').classList.add('show');
@@ -1553,6 +1713,8 @@ addEventListener('keydown', e => {
     keyDown = true; ensureAudio();
   } else if (e.code === 'Escape' || e.code === 'KeyP') {
     if ($('settings').classList.contains('show')) { closeSettings(); return; }
+    if (state === 'editor') { if (edArmed) { edArmed = null; edBuildTools(); } else { ed = null; openTerrain(); } return; }
+    if (state === 'terrain') { showMenu(); return; }
     if (state === 'pause') resumeGame(); else if (state === 'shop') showMenu(); else pauseGame();
   }
 });
@@ -1563,14 +1725,378 @@ addEventListener('pointerdown', e => {
 });
 const upPtr = e => ptrIds.delete(e.pointerId);
 addEventListener('pointerup', upPtr); addEventListener('pointercancel', upPtr);
-addEventListener('blur', () => { ptrIds.clear(); keyDown = false; if (S.autoPause) pauseGame(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && S.autoPause) pauseGame(); });
+addEventListener('blur', () => { ptrIds.clear(); keyDown = false; if (S.autoPause && !testing) pauseGame(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && S.autoPause && !testing) pauseGame(); });
 addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('click', e => { const b = e.target.closest('button'); if (b) b.blur(); });
 
 /* =====================================================================
    MAIN LOOP
    ===================================================================== */
+
+/* =====================================================================
+   CUSTOM TERRAIN: codes, library, generator
+   ===================================================================== */
+const ED_STEP = 100, ED_MARGIN = 100, ED_MINW = 800, ED_MAXW = 4000;
+function b64u(str) { return btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function unb64u(str) { str = str.replace(/-/g, '+').replace(/_/g, '/'); while (str.length % 4) str += '='; return atob(str); }
+function snap10(v) { return Math.round(v / 10) * 10; }
+function normSection(o) {            // validate + clamp anything that came from a code
+  if (!o || typeof o !== 'object') return null;
+  let W = Math.round((+o.w || 0) / ED_STEP) * ED_STEP;
+  if (!(W >= ED_MINW && W <= ED_MAXW)) return null;
+  const n = W / ED_STEP + 1;
+  if (!Array.isArray(o.t) || !Array.isArray(o.b) || o.t.length !== n || o.b.length !== n) return null;
+  const t = [], b = [];
+  for (let i = 0; i < n; i++) {
+    let ti = +o.t[i] * 10, bi = +o.b[i] * 10;
+    if (!isFinite(ti) || !isFinite(bi)) return null;
+    ti = clamp(snap10(ti), 40, 680); bi = clamp(snap10(bi), 40 + MINGAP, 680);
+    if (bi - ti < MINGAP) bi = Math.min(680, ti + MINGAP), ti = bi - MINGAP;
+    t.push(ti); b.push(bi);
+  }
+  const it = [];
+  for (const q of (Array.isArray(o.i) ? o.i.slice(0, 200) : [])) {
+    if (!Array.isArray(q)) continue;
+    const side = q[2] ? 1 : 0;
+    if (q[0] === 's') {
+      const nn = clamp(Math.round(+q[3] || 1), 1, 6), x = clamp(snap10(+q[1] || 0), ED_MARGIN, W - ED_MARGIN - nn * 2 * SPIKE_HW);
+      it.push({ k: 's', x, side, n: nn });
+    } else if (q[0] === 'b') {
+      const wd = clamp(snap10(+q[3] || 80), 40, 500), h = clamp(snap10(+q[4] || 80), 40, 300), x = clamp(snap10(+q[1] || 0), ED_MARGIN, W - ED_MARGIN - wd);
+      it.push({ k: 'b', x, side, wd, h });
+    }
+  }
+  return { w: W, t, b, it };
+}
+function encodeSection(sec) {
+  const i = sec.it.map(q => q.k === 's' ? ['s', q.x, q.side, q.n] : ['b', q.x, q.side, q.wd, q.h]);
+  return 'WQ1.' + b64u(JSON.stringify({ w: sec.w, t: sec.t.map(v => v / 10), b: sec.b.map(v => v / 10), i }));
+}
+function decodeSection(code) {
+  try {
+    code = code.trim();
+    if (code.length > 30000 || code.slice(0, 4) !== 'WQ1.') return null;
+    return normSection(JSON.parse(unb64u(code.slice(4))));
+  } catch (e) { return null; }
+}
+function splitCodes(text) { return text.split(/[|;\s,]+/).map(x => x.trim()).filter(Boolean); }
+
+let TL = [];                          // [{c: code, on: bool, sec}]
+try { JSON.parse(load('wq_terrains', '[]')).forEach(e => { const sec = e && decodeSection(String(e.c)); if (sec) TL.push({ c: String(e.c), on: e.on !== false, sec }); }); } catch (e) {}
+function saveTL() { store('wq_terrains', JSON.stringify(TL.map(e => ({ c: e.c, on: e.on })))); }
+function addCodes(text) {
+  let added = 0, bad = 0, dup = 0;
+  for (const tok of splitCodes(text)) {
+    const sec = decodeSection(tok);
+    if (!sec) { bad++; continue; }
+    const c = encodeSection(sec);
+    if (TL.some(e => e.c === c)) { dup++; continue; }
+    TL.push({ c, on: true, sec }); added++;
+  }
+  if (added) saveTL();
+  return { added, bad, dup };
+}
+function customActive() { return TL.filter(e => e.on).map(e => e.sec); }
+function maybeCustom() {
+  if (!S.customFreq || testing) return false;
+  const list = customActive();
+  if (!list.length) return false;
+  if (Math.random() >= [0, 0.12, 0.3, 1][S.customFreq]) return false;
+  genCustom(list[Math.floor(Math.random() * list.length)]);
+  return true;
+}
+function genCustom(sec) {
+  const m = clamp(MODE.gapMult * SPEEDCFG.gap, 1, 1.4), n = sec.t.length;
+  const gAt = i => Math.min(560, Math.max(MINGAP, (sec.b[i] - sec.t[i]) * m));
+  const cAt = i => (sec.t[i] + sec.b[i]) / 2;
+  const dc0 = cAt(0) - w.gc, dg0 = gAt(0) - w.gg;
+  addSeg(Math.max(300, Math.abs(dc0) / (MODE.maxSlope * 0.7), Math.abs(dg0) / 0.2), dc0, gAt(0));
+  const xs = w.gx;
+  for (let i = 1; i < n; i++) addSeg(ED_STEP, cAt(i) - w.gc, gAt(i));
+  for (const q of sec.it) {
+    if (q.k === 's') addSpikes(xs + q.x, q.side, q.n);
+    else addBlockPx(xs + q.x, q.wd, q.side, q.h);
+  }
+  addSeg(260, 0, gAt(n - 1));      // little run-out so everything is generated before the next chunk
+}
+
+/* ---------- terrain library screen ---------- */
+function drawSecThumb(cv, sec, wpx, hpx) {
+  cv.width = wpx; cv.height = hpx;
+  const g = cv.getContext('2d'), kx = wpx / sec.w, ky = hpx / 720;
+  g.fillStyle = '#0d0b24'; g.fillRect(0, 0, wpx, hpx);
+  g.fillStyle = '#2a2560';
+  g.beginPath(); g.moveTo(0, 0); sec.t.forEach((v, i) => g.lineTo(i * ED_STEP * kx, v * ky)); g.lineTo(wpx, 0); g.fill();
+  g.beginPath(); g.moveTo(0, hpx); sec.b.forEach((v, i) => g.lineTo(i * ED_STEP * kx, v * ky)); g.lineTo(wpx, hpx); g.fill();
+  const wy = (arr, x) => { const f = x / ED_STEP, i = Math.min(arr.length - 2, Math.floor(f)); return arr[i] + (arr[i + 1] - arr[i]) * (f - i); };
+  for (const q of sec.it) {
+    if (q.k === 's') { g.fillStyle = '#ff2f55'; const y = wy(q.side ? sec.b : sec.t, q.x); g.fillRect(q.x * kx, (y - (q.side ? 44 : 0)) * ky, Math.max(2, q.n * 52 * kx), 44 * ky); }
+    else { g.fillStyle = '#8a7dff'; const y = wy(q.side ? sec.b : sec.t, q.x); g.fillRect(q.x * kx, (q.side ? y - q.h : y) * ky, q.wd * kx, q.h * ky); }
+  }
+}
+function renderTerrain() {
+  const sel = $('tFreq'); sel.innerHTML = '';
+  [[0, 'Off'], [1, 'Sometimes'], [2, 'Often'], [3, 'Only my terrains']].forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; if (v === S.customFreq) o.selected = true; sel.appendChild(o); });
+  const list = $('tList'); list.innerHTML = '';
+  if (!TL.length) { const d = document.createElement('div'); d.className = 'sub'; d.textContent = 'No terrains yet — add a code above or build one in the terrain maker.'; list.appendChild(d); }
+  TL.forEach((e, idx) => {
+    const row = document.createElement('div'); row.className = 't-row';
+    const cv = document.createElement('canvas'); drawSecThumb(cv, e.sec, 200, 56);
+    const info = document.createElement('div'); info.className = 'info';
+    info.textContent = 'Terrain ' + (idx + 1);
+    const sm = document.createElement('small'); sm.textContent = e.sec.w + ' px long • ' + e.sec.it.length + ' obstacles'; info.appendChild(sm);
+    const on = document.createElement('button'); on.className = 'mini' + (e.on ? ' on' : ''); on.textContent = e.on ? 'ON' : 'OFF';
+    on.addEventListener('click', () => { e.on = !e.on; saveTL(); sfx.click(); renderTerrain(); });
+    const ed = document.createElement('button'); ed.className = 'mini'; ed.textContent = '✏ Edit';
+    ed.addEventListener('click', () => { sfx.click(); openEditor(e.sec); });
+    const cp = document.createElement('button'); cp.className = 'mini'; cp.textContent = '📋';
+    cp.title = 'Copy code'; cp.addEventListener('click', () => copyText(e.c, $('tMsg'), 'Code copied.'));
+    const del = document.createElement('button'); del.className = 'mini'; del.textContent = '🗑';
+    del.title = 'Remove'; del.addEventListener('click', () => { TL.splice(idx, 1); saveTL(); sfx.click(); renderTerrain(); });
+    row.append(cv, info, on, ed, cp, del); list.appendChild(row);
+  });
+}
+function copyText(text, msgEl, okMsg) {
+  const done = () => { if (msgEl) msgEl.textContent = okMsg; };
+  const fallback = () => { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { if (msgEl) msgEl.textContent = 'Could not copy — select the code and copy it manually.'; } ta.remove(); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+}
+function openTerrain() { state = 'terrain'; hideAll(); $('tMsg').textContent = ''; renderTerrain(); $('terrain').classList.add('show'); }
+$('btnTerrain').addEventListener('click', () => { ensureAudio(); sfx.click(); openTerrain(); });
+$('tBack').addEventListener('click', showMenu);
+$('tFreq').addEventListener('change', () => { S.customFreq = parseInt($('tFreq').value, 10); saveSettings(); sfx.click(); });
+$('tAdd').addEventListener('click', () => {
+  const r = addCodes($('tCodes').value);
+  $('tMsg').textContent = r.added ? ('Added ' + r.added + ' terrain' + (r.added > 1 ? 's' : '') + '.' + (r.bad ? ' ' + r.bad + ' invalid.' : '') + (r.dup ? ' ' + r.dup + ' already added.' : ''))
+    : (r.dup ? 'Already added.' : 'No valid terrain codes found. Codes start with WQ1.');
+  if (r.added) { $('tCodes').value = ''; sfx.buy(); } else sfx.wrong && sfx.wrong();
+  renderTerrain();
+});
+$('tCopyAll').addEventListener('click', () => { if (!TL.length) { $('tMsg').textContent = 'Nothing to copy yet.'; return; } copyText(TL.map(e => e.c).join(' | '), $('tMsg'), 'All codes copied, separated by |.'); });
+$('tMaker').addEventListener('click', () => { sfx.click(); openEditor(null); });
+
+/* =====================================================================
+   TERRAIN MAKER (editor)
+   ===================================================================== */
+const ED_SC = 0.62;
+let ed = null, edArmed = null, edDrag = null, edSel = null;
+const ED_TOOLS = [
+  { id: 'spike1', label: '🔺 Spike', make: () => ({ k: 's', n: 1 }) },
+  { id: 'spike3', label: '🔺🔺🔺 Spikes ×3', make: () => ({ k: 's', n: 3 }) },
+  { id: 'blockS', label: '▪ Small block', make: () => ({ k: 'b', wd: 100, h: 70 }) },
+  { id: 'blockT', label: '▮ Tall block', make: () => ({ k: 'b', wd: 80, h: 170 }) },
+  { id: 'blockL', label: '▬ Long block', make: () => ({ k: 'b', wd: 300, h: 90 }) },
+  { id: 'erase', label: '🧽 Eraser', make: null },
+];
+function edBlank() { return normSection({ w: 1600, t: Array(17).fill(25), b: Array(17).fill(47), i: [] }); }
+const ED_PRESETS = {
+  flat: (i, n) => [360, 300], hill: (i, n) => [360 + 80 * Math.sin(i * 0.7), 300],
+  zigzag: (i, n) => [360 + (i % 2 ? -70 : 70), 300], narrow: (i, n) => [360, 230],
+  funnel: (i, n) => [360 + 40 * Math.sin(i * 0.8), 420 - 190 * Math.sin(Math.PI * i / Math.max(1, n - 1))],
+  climb: (i, n) => [150 + i * (420 / Math.max(1, n - 1)), 300],
+};
+const ED_PRESET_NAMES = { flat: 'Flat', hill: 'Hills', zigzag: 'Zigzag', narrow: 'Narrow', funnel: 'Funnel', climb: 'Climb' };
+function edFixGap(i) {
+  ed.t[i] = clamp(snap10(ed.t[i]), 40, 680 - MINGAP); ed.b[i] = clamp(snap10(ed.b[i]), ed.t[i] + MINGAP, 680);
+  if (ed.b[i] - ed.t[i] < MINGAP) ed.t[i] = ed.b[i] - MINGAP;
+}
+function edWallY(side, x) { const arr = side ? ed.b : ed.t, f = clamp(x, 0, ed.w) / ED_STEP, i = Math.min(arr.length - 2, Math.floor(f)); return arr[i] + (arr[i + 1] - arr[i]) * (f - i); }
+function edItemBox(q) {                 // [x0, x1, y0, y1] in section coords
+  if (q.k === 's') { const x0 = q.x - SPIKE_HW, x1 = q.x + (q.n - 1) * 2 * SPIKE_HW + SPIKE_HW, y = edWallY(q.side, q.x + (q.n - 1) * SPIKE_HW); return q.side ? [x0, x1, y - 50, y + 6] : [x0, x1, y - 6, y + 50]; }
+  const ya = edWallY(q.side, q.x), yb = edWallY(q.side, q.x + q.wd), y = q.side ? Math.min(ya, yb) : Math.max(ya, yb);
+  return q.side ? [q.x, q.x + q.wd, y - q.h, y] : [q.x, q.x + q.wd, y, y + q.h];
+}
+function edResize() {
+  const cv = $('edCanvas'), dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(ed.w * ED_SC * dpr); cv.height = Math.round(720 * ED_SC * dpr);
+  cv.style.width = ed.w * ED_SC + 'px'; cv.style.height = 720 * ED_SC + 'px';
+  $('edLen').textContent = ' Length: ' + ed.w + ' px ';
+}
+function edDraw() {
+  if (!ed) return;
+  const cv = $('edCanvas'), g = cv.getContext('2d'), dpr = window.devicePixelRatio || 1, W = ed.w, n = ed.t.length;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#0d0b24'; g.fillRect(0, 0, cv.width, cv.height);
+  const k = ED_SC * dpr; g.setTransform(k, 0, 0, k, 0, 0);
+  g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 1 / ED_SC;
+  g.beginPath(); for (let x = 0; x <= W; x += 100) { g.moveTo(x, 0); g.lineTo(x, 720); } for (let y = 0; y <= 720; y += 100) { g.moveTo(0, y); g.lineTo(W, y); } g.stroke();
+  g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(0, 0, ED_MARGIN, 720); g.fillRect(W - ED_MARGIN, 0, ED_MARGIN, 720);
+  g.fillStyle = 'rgba(255,255,255,.35)'; g.font = `${13 / ED_SC}px sans-serif`; g.textAlign = 'center'; g.fillText('start', ED_MARGIN / 2, 700); g.fillText('end', W - ED_MARGIN / 2, 700);
+  g.fillStyle = '#05041a';
+  g.beginPath(); g.moveTo(0, 0); ed.t.forEach((v, i) => g.lineTo(i * ED_STEP, v)); g.lineTo(W, 0); g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(0, 720); ed.b.forEach((v, i) => g.lineTo(i * ED_STEP, v)); g.lineTo(W, 720); g.closePath(); g.fill();
+  g.lineWidth = 3 / ED_SC; g.lineCap = 'round';
+  for (const arr of [ed.t, ed.b]) for (let i = 0; i < n - 1; i++) {
+    const sl = Math.abs(arr[i + 1] - arr[i]) / ED_STEP;
+    g.strokeStyle = sl > MODES.mini.maxSlope ? '#ff4d6d' : sl > MODES.wave.maxSlope ? '#ffa94d' : '#8a7dff';
+    g.beginPath(); g.moveTo(i * ED_STEP, arr[i]); g.lineTo((i + 1) * ED_STEP, arr[i + 1]); g.stroke();
+  }
+  ed.it.forEach((q, idx) => {
+    const sel = q === edSel, ghost = edDrag && edDrag.item === q && edDrag.out;
+    g.globalAlpha = ghost ? 0.3 : 1;
+    if (q.k === 's') {
+      for (let j = 0; j < q.n; j++) {
+        const cx = q.x + j * 2 * SPIKE_HW, y0 = q.side ? Math.max(edWallY(1, cx - SPIKE_HW), edWallY(1, cx + SPIKE_HW), edWallY(1, cx)) : Math.min(edWallY(0, cx - SPIKE_HW), edWallY(0, cx + SPIKE_HW), edWallY(0, cx));
+        const dir = q.side ? -1 : 1, hh = 44 + Math.abs(y0 - edWallY(q.side, cx));
+        g.beginPath(); g.moveTo(cx - SPIKE_HW, y0); g.lineTo(cx, y0 + dir * hh); g.lineTo(cx + SPIKE_HW, y0); g.closePath();
+        g.fillStyle = '#ff2f55'; g.fill(); g.strokeStyle = sel ? '#ffd166' : '#ffd0d8'; g.lineWidth = (sel ? 4 : 2) / ED_SC; g.stroke();
+      }
+    } else {
+      const bx = edItemBox(q);
+      g.fillStyle = '#1a1648'; g.fillRect(bx[0], bx[2], bx[1] - bx[0], bx[3] - bx[2]);
+      g.strokeStyle = sel ? '#ffd166' : '#8a7dff'; g.lineWidth = (sel ? 4 : 3) / ED_SC; g.strokeRect(bx[0], bx[2], bx[1] - bx[0], bx[3] - bx[2]);
+    }
+    g.globalAlpha = 1;
+  });
+  for (const [arr, side] of [[ed.t, 0], [ed.b, 1]]) arr.forEach((v, i) => {
+    g.beginPath(); g.arc(i * ED_STEP, v, 8 / ED_SC, 0, 6.283);
+    g.fillStyle = edDrag && edDrag.h && edDrag.h.side === side && edDrag.h.i === i ? '#ffd166' : '#ffffff'; g.fill();
+    g.strokeStyle = '#4a3fd0'; g.lineWidth = 2 / ED_SC; g.stroke();
+  });
+  let mx = 0;
+  for (const arr of [ed.t, ed.b]) for (let i = 0; i < n - 1; i++) mx = Math.max(mx, Math.abs(arr[i + 1] - arr[i]) / ED_STEP);
+  const flat = MODE_ORDER.filter(id => mx > MODES[id].maxSlope + 0.001).map(id => MODES[id].name);
+  $('edStatus').textContent = 'Steepest wall slope: ' + mx.toFixed(2) + (flat.length ? ' — will be softened automatically in: ' + flat.join(', ') + '.' : ' — fine for every mode.')
+    + '  Orange = too steep for Wave, red = too steep for Mini Wave. ' + ed.it.length + ' obstacle' + (ed.it.length === 1 ? '' : 's') + '.';
+  $('edCode').value = encodeSection(ed);
+}
+function edPos(ev) { const r = $('edCanvas').getBoundingClientRect(); return { x: (ev.clientX - r.left) / ED_SC, y: (ev.clientY - r.top) / ED_SC, out: ev.clientX < r.left - 20 || ev.clientX > r.right + 20 || ev.clientY < r.top - 30 || ev.clientY > r.bottom + 30 }; }
+function edPlace(proto, pos) {
+  if (ed.it.length >= 150) return null;
+  const q = Object.assign({}, proto);
+  const wdItem = q.k === 's' ? q.n * 2 * SPIKE_HW : q.wd;
+  q.x = clamp(snap10(pos.x - wdItem / 2 + (q.k === 's' ? SPIKE_HW : 0)), ED_MARGIN, ed.w - ED_MARGIN - wdItem);
+  q.side = pos.y < (edWallY(0, pos.x) + edWallY(1, pos.x)) / 2 ? 0 : 1;
+  ed.it.push(q); edSel = q; return q;
+}
+function edItemAt(pos) {
+  for (let i = ed.it.length - 1; i >= 0; i--) { const b = edItemBox(ed.it[i]); if (pos.x >= b[0] && pos.x <= b[1] && pos.y >= b[2] && pos.y <= b[3]) return ed.it[i]; }
+  return null;
+}
+function edHandleAt(pos) {
+  let best = null, bd = 16 / ED_SC;
+  for (const [arr, side] of [[ed.t, 0], [ed.b, 1]]) arr.forEach((v, i) => { const d = Math.hypot(pos.x - i * ED_STEP, pos.y - v); if (d < bd) { bd = d; best = { side, i }; } });
+  return best;
+}
+$('edCanvas').addEventListener('pointerdown', e => {
+  if (!ed) return; e.preventDefault();
+  const pos = edPos(e);
+  if (edArmed === 'erase') { const q = edItemAt(pos); if (q) { ed.it.splice(ed.it.indexOf(q), 1); edSel = null; edDraw(); } return; }
+  if (edArmed) { const tool = ED_TOOLS.find(t => t.id === edArmed); edPlace(tool.make(), pos); sfx.click(); edDraw(); return; }
+  const q = edItemAt(pos);
+  if (q) { edSel = q; edDrag = { item: q, dx: pos.x - q.x, out: false }; $('edCanvas').setPointerCapture(e.pointerId); edDraw(); return; }
+  const h = edHandleAt(pos);
+  if (h) { edDrag = { h }; $('edCanvas').setPointerCapture(e.pointerId); edSel = null; edDraw(); return; }
+  edSel = null; edDraw();
+});
+$('edCanvas').addEventListener('pointermove', e => {
+  if (!ed || !edDrag) return;
+  const pos = edPos(e);
+  if (edDrag.h) {
+    const { side, i } = edDrag.h, y = snap10(clamp(pos.y, 40, 680));
+    if (side === 0) ed.t[i] = Math.min(y, ed.b[i] - MINGAP); else ed.b[i] = Math.max(y, ed.t[i] + MINGAP);
+    edFixGap(i);
+  } else {
+    const q = edDrag.item, wdItem = q.k === 's' ? q.n * 2 * SPIKE_HW : q.wd;
+    q.x = clamp(snap10(pos.x - edDrag.dx), ED_MARGIN, ed.w - ED_MARGIN - wdItem);
+    q.side = pos.y < (edWallY(0, pos.x) + edWallY(1, pos.x)) / 2 ? 0 : 1;
+    edDrag.out = pos.out;
+  }
+  edDraw();
+});
+function edEndDrag() {
+  if (!edDrag) return;
+  if (edDrag.item && edDrag.out) { ed.it.splice(ed.it.indexOf(edDrag.item), 1); edSel = null; }
+  edDrag = null; edDraw();
+}
+$('edCanvas').addEventListener('pointerup', edEndDrag);
+$('edCanvas').addEventListener('pointercancel', edEndDrag);
+$('edCanvas').addEventListener('dblclick', e => { if (!ed) return; const q = edItemAt(edPos(e)); if (q) { ed.it.splice(ed.it.indexOf(q), 1); edSel = null; edDraw(); } });
+
+function edBuildTools() {
+  const box = $('edTools'); box.innerHTML = '';
+  const lab = document.createElement('div'); lab.className = 'lab'; lab.textContent = 'TOOLBOX'; box.appendChild(lab);
+  ED_TOOLS.forEach(t => {
+    const b = document.createElement('div'); b.className = 'chip' + (edArmed === t.id ? ' armed' : ''); b.textContent = t.label; b.dataset.tool = t.id;
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      const sx = e.clientX, sy = e.clientY; let moved = false; const gh = $('edGhost');
+      const mv = ev => {
+        if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 6 && t.make) { moved = true; gh.textContent = t.label; gh.style.display = 'block'; }
+        if (moved) { gh.style.left = ev.clientX + 8 + 'px'; gh.style.top = ev.clientY + 8 + 'px'; }
+      };
+      const up = ev => {
+        removeEventListener('pointermove', mv); removeEventListener('pointerup', up); gh.style.display = 'none';
+        if (moved) { const pos = edPos(ev); if (!pos.out) { edPlace(t.make(), pos); sfx.click(); edDraw(); } }
+        else { edArmed = edArmed === t.id ? null : t.id; edBuildTools(); $('edCanvas').style.cursor = edArmed ? 'copy' : 'crosshair'; }
+      };
+      addEventListener('pointermove', mv); addEventListener('pointerup', up);
+    });
+    box.appendChild(b);
+  });
+  const hint = document.createElement('div'); hint.className = 'lab'; hint.style.textTransform = 'none'; hint.style.letterSpacing = '0'; hint.style.fontWeight = '600';
+  hint.textContent = 'Click a tool to keep it selected, then click the corridor to stamp it. Click the tool again to stop.'; box.appendChild(hint);
+}
+function openEditor(sec) {
+  ed = sec ? JSON.parse(JSON.stringify(sec)) : edBlank();
+  edArmed = null; edSel = null; edDrag = null;
+  state = 'editor'; hideAll(); document.body.classList.remove('playing');
+  const ps = $('edPreset'); if (!ps.options.length) Object.keys(ED_PRESETS).forEach(k => { const o = document.createElement('option'); o.value = k; o.textContent = 'Shape: ' + ED_PRESET_NAMES[k]; ps.appendChild(o); });
+  edBuildTools(); $('editor').classList.add('show'); edResize(); edDraw();
+}
+function edResizeTo(W) {
+  W = clamp(W, ED_MINW, ED_MAXW); if (W === ed.w) return;
+  const n = W / ED_STEP + 1, t = [], b = [];
+  for (let i = 0; i < n; i++) { t.push(ed.t[Math.min(i, ed.t.length - 1)]); b.push(ed.b[Math.min(i, ed.b.length - 1)]); }
+  ed.t = t; ed.b = b; ed.w = W; ed.it = ed.it.filter(q => q.x + (q.k === 's' ? q.n * 2 * SPIKE_HW : q.wd) <= W - ED_MARGIN);
+  edResize(); edDraw();
+}
+$('edShorter').addEventListener('click', () => ed && edResizeTo(ed.w - 400));
+$('edLonger').addEventListener('click', () => ed && edResizeTo(ed.w + 400));
+$('edApply').addEventListener('click', () => {
+  const f = ED_PRESETS[$('edPreset').value], n = ed.t.length;
+  for (let i = 0; i < n; i++) { const [c, gg] = f(i, n); ed.t[i] = snap10(c - gg / 2); ed.b[i] = snap10(c + gg / 2); edFixGap(i); }
+  edDraw();
+});
+$('edSmooth').addEventListener('click', () => {
+  const t = ed.t.slice(), b = ed.b.slice(), n = t.length;
+  for (let i = 1; i < n - 1; i++) { ed.t[i] = snap10((t[i - 1] + 2 * t[i] + t[i + 1]) / 4); ed.b[i] = snap10((b[i - 1] + 2 * b[i] + b[i + 1]) / 4); edFixGap(i); }
+  edDraw();
+});
+$('edClearItems').addEventListener('click', () => { ed.it = []; edSel = null; edDraw(); });
+$('edLoad').addEventListener('click', () => {
+  const sec = decodeSection(splitCodes($('edCode').value)[0] || '');
+  if (!sec) { $('edStatus').textContent = 'That is not a valid terrain code (codes start with WQ1.).'; return; }
+  ed = sec; edSel = null; edResize(); edDraw();
+});
+$('edCopy').addEventListener('click', () => copyText(encodeSection(ed), $('edStatus'), 'Code copied — send it to a friend or paste it in My terrain.'));
+$('edAdd').addEventListener('click', () => {
+  const r = addCodes(encodeSection(ed));
+  $('edStatus').textContent = r.added ? 'Added to My terrain! It will now show up in your runs (see 🧱 Terrain in the menu).' : 'This exact terrain is already in My terrain.';
+  if (r.added) sfx.buy();
+});
+$('edBack').addEventListener('click', () => { ed = null; openTerrain(); });
+$('edTest').addEventListener('click', () => { ensureAudio(); startTest(ed); });
+
+function startTest(sec) {
+  MODE = MODES[selMode]; SPEEDCFG = SPEEDS[selSpeed]; SPD = SPEEDCFG.mult; RW = MODE.hitR;
+  curSet = { id: 'test', name: 'Playtest', color: '#34e0ff' };
+  pool = []; deck = []; lastQ = null;
+  stats = { answered: 0, correct: 0, streak: 0, bestStreak: 0, missed: [], bestScore: 0, attempts: 0, coins: 0 };
+  best = 0; attempt = 0; w = null; testing = sec;
+  hideAll(); document.body.classList.add('playing'); sfx.start();
+  startRun();
+}
+function exitTest() {
+  testing = null; w = null; p = null; state = 'editor';
+  document.body.classList.remove('playing'); setBanner(null); hideAll();
+  if (ed) { $('editor').classList.add('show'); edResize(); edDraw(); } else openTerrain();
+}
+window.addEventListener('keydown', e => {
+  if (state !== 'editor' || !ed) return;
+  if ((e.code === 'Delete' || e.code === 'Backspace') && edSel && document.activeElement.tagName !== 'TEXTAREA') { ed.it.splice(ed.it.indexOf(edSel), 1); edSel = null; edDraw(); e.preventDefault(); }
+});
+
 /* =====================================================================
    SETTINGS UI
    ===================================================================== */
@@ -1578,6 +2104,8 @@ const SETTING_DEFS = [
   { sec: 'Sound' },
   { key: 'volume', label: 'Volume', type: 'range', min: 0, max: 100, step: 5, fmt: v => v + '%' },
   { sec: 'Gameplay' },
+  { key: 'difficulty', label: 'Difficulty', desc: 'Harder = trickier terrain from the start and questions come more often.', type: 'select',
+    options: [[0, 'Easy'], [1, 'Normal'], [2, 'Hard']] },
   { key: 'fastRespawn', label: 'Faster respawn', desc: 'Restart almost instantly after a crash.', type: 'toggle' },
   { key: 'spikeAfter', label: 'Spiky tunnels start after', desc: 'After this many questions even the right tunnel gets spikes, and wrong ones get more.', type: 'select',
     options: [[0, 'Never'], [5, '5 questions'], [8, '8 questions'], [12, '12 questions'], [20, '20 questions']] },
@@ -1678,7 +2206,7 @@ window.__wq = {
   corr: x => { corr(x); return [_top, _bot]; },
   setBot(v) { botHold = v; }, tap() { taps++; },
   start(i, mode, speed) { if (mode) selMode = mode; if (speed != null) selSpeed = speed; startGame(getSets()[i]); },
-  openShop, tileClick, SHOP, eq, MID, get MODE() { return MODE; }, get S() { return S; }, get solids() { return solids; },
+  openShop, tileClick, SHOP, eq, MID, get MODE() { return MODE; }, get S() { return S; }, get solids() { return solids; }, genCustom, spikeHit, addCodes, encodeSection, decodeSection, edBlank, startTest, get TL() { return TL; }, get ed() { return ed; }, set ed(v) { ed = v; }, get testing() { return testing; },
 };
 })();
 </script>
