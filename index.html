@@ -180,6 +180,18 @@
   #edStatus { width: min(1180px, 100%); font-size: 13px; opacity: .85; margin-top: 6px; min-height: 18px; }
   #edGhost { position: fixed; z-index: 99; pointer-events: none; padding: 6px 10px; border-radius: 10px; background: rgba(255,209,102,.9); color: #222; font-weight: 900; display: none; }
 
+  /* ---------- Admin ---------- */
+  #admin .adm-wrap { width: min(820px, 100%); text-align: left; }
+  .adm-sec { margin: 14px 0 6px; font-size: 12px; letter-spacing: 3px; opacity: .65; font-weight: 800; }
+  .adm-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: rgba(255,255,255,.07); border-radius: 12px; padding: 9px 12px; margin: 5px 0; }
+  .adm-row .lb { font-weight: 800; margin-right: auto; }
+  .adm-row input[type=number], .adm-row input[type=text], #adminCodeIn, .adm-row select { font: inherit; font-weight: 700; background: #1d1a3a; color: #fff; border: 2px solid rgba(255,255,255,.4); border-radius: 10px; padding: 6px 8px; }
+  .adm-row input[type=number] { width: 100px; }
+  #adminCodeIn { width: 150px; text-align: center; font-size: 28px; letter-spacing: 10px; }
+  #admMsg { min-height: 20px; font-weight: 700; color: #ffd166; margin: 6px 0; }
+  .q-list { max-height: 340px; overflow-y: auto; border-radius: 12px; background: rgba(0,0,0,.25); padding: 4px 8px; }
+  .q-item { display: flex; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,.1); }
+  .q-item .qt { flex: 1; font-size: 14px; } .q-item .qt b { color: #7dffb0; } .q-item .qt small { opacity: .65; display: block; }
   /* ---------- Settings ---------- */
   #settings .set-list { width: min(660px, 100%); display: flex; flex-direction: column; gap: 6px; text-align: left; }
   .set-sec { font-size: 12px; letter-spacing: 3px; opacity: .6; font-weight: 800; margin: 12px 0 2px; }
@@ -295,6 +307,20 @@
 </div>
 <div id="edGhost"></div>
 
+<!-- ADMIN -->
+<div class="overlay" id="adminLogin">
+  <h2>🔒 Admin</h2>
+  <div class="sub">Enter the 4-digit admin code.</div>
+  <input id="adminCodeIn" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+  <div class="sub" id="adminMsg" style="min-height:22px;margin-top:8px"></div>
+  <div class="btn-row"><button class="btn" id="adminGo">Unlock</button><button class="btn alt" id="adminLoginBack">⬅ Back</button></div>
+</div>
+<div class="overlay" id="admin" style="justify-content:flex-start">
+  <h2>🛠 Admin panel</h2>
+  <div class="adm-wrap" id="admBody"></div>
+  <div class="btn-row"><button class="btn" id="adminBack">⬅ Back</button></div>
+</div>
+
 <!-- SETTINGS -->
 <div class="overlay" id="settings">
   <h2>⚙ Settings</h2>
@@ -328,9 +354,16 @@
 </div>
 
 <script src="questions.js"></script>
+<script src="config.js"></script>
+<script src="shop.js"></script>
+<script src="modes.js"></script>
 <script>
 (() => {
 'use strict';
+if (!window.WQ_CONFIG || !window.WQ_SHOP || !window.WQ_MODES) {
+  document.body.innerHTML = '<div style="padding:40px;font:18px sans-serif;color:#fff;max-width:640px;margin:auto">Could not load <b>config.js</b>, <b>shop.js</b> or <b>modes.js</b>. Make sure they are in the same folder as index.html (and have no typos), then refresh.</div>';
+  return;
+}
 
 /* =====================================================================
    BASIC SETUP
@@ -370,34 +403,20 @@ function load(key, def) { try { const v = localStorage.getItem(key); return v ==
 /* =====================================================================
    SETTINGS
    ===================================================================== */
-const DEF_SET = { volume: 70, fastRespawn: false, shake: true, deathFx: true, flash: true, crashText: true, attemptText: true,
-                  bigText: false, fps: false, hitbox: false, autoPause: true, spikeAfter: 8, difficulty: 1, customFreq: 1 };
+const DEF_SET = Object.assign({ volume: 70, fastRespawn: false, shake: true, deathFx: true, flash: true, crashText: true, attemptText: true,
+                  bigText: false, fps: false, hitbox: false, autoPause: true, spikeAfter: 8, difficulty: 1, customFreq: 1, terrain: 4 }, WQ_CONFIG.defaultSettings || {});
 const S = Object.assign({}, DEF_SET);
 try { Object.assign(S, JSON.parse(load('wq_settings', '{}'))); } catch (e) {}
+const ADMIN_CODE = /^\d{4}$/.test(String(WQ_CONFIG.adminCode || '')) ? String(WQ_CONFIG.adminCode) : null;
+const ADM = { on: false, god: false, qBonus: 0, forceQ: null, fails: 0, lockUntil: 0 };   // admin state lives only until the page is closed
 function saveSettings() { store('wq_settings', JSON.stringify(S)); }
 
 /* =====================================================================
    MODES & SPEEDS
    ===================================================================== */
-const MODES = {
-  wave:  { id: 'wave',  name: 'Wave',        icon: '〰️', desc: 'Hold = up, let go = down. Classic 45° wave.',
-           slope: 1, iconScale: 1, hitR: 6.5, maxSlope: 0.88, gapMult: 1, spikeH: 0.29, swing: false },
-  mini:  { id: 'mini',  name: 'Mini Wave',   icon: '📐', desc: 'Hold = up, let go = down, but much steeper (60°): more up and down!',
-           slope: Math.tan(60 * Math.PI / 180), iconScale: 0.72, hitR: 5, maxSlope: 1.45, gapMult: 1, spikeH: 0.27, swing: false },
-  swing: { id: 'swing', name: 'Swingcopter', icon: '🚁', desc: 'Click / tap / Space flips gravity. You swing with momentum instead of turning instantly.',
-           slope: 0, iconScale: 1, hitR: 6.5, maxSlope: 0.8, gapMult: 1.18, spikeH: 0.22, swing: true, K: 0.0122, umax: 1.1 },
-};
-MODES.ball = { id: 'ball', name: 'Ball', icon: '🔴', desc: 'Click flips gravity — you FALL to the other side. Dodge spikes and blocks!',
-  slope: 0, iconScale: 1, hitR: 10, maxSlope: 0.3, gapMult: 1, spikeH: 0.26, swing: false, surface: true, G: 0.03, ucap: 3.2 };
-MODES.spider = { id: 'spider', name: 'Spider', icon: '🕷️', desc: 'Click to TELEPORT instantly to the other side. Dodge spikes and blocks!',
-  slope: 0, iconScale: 1, hitR: 10, maxSlope: 0.3, gapMult: 1, spikeH: 0.26, swing: false, surface: true, G: 0.03, ucap: 3.2 };
-const MODE_ORDER = ['wave', 'mini', 'swing', 'ball', 'spider'];
-const SPEEDS = [
-  { id: 'slow',   label: 'Slow',   mult: 0.6, coins: 5,  gap: 1 },
-  { id: 'normal', label: 'Normal', mult: 1,   coins: 10, gap: 1 },
-  { id: 'x2',     label: '2×',     mult: 2,   coins: 15, gap: 1.1 },
-  { id: 'x4',     label: '4×',     mult: 4,   coins: 20, gap: 1.25 },
-];
+const MODES = {}; WQ_MODES.modes.forEach(m => { MODES[m.id] = m; });
+const MODE_ORDER = WQ_MODES.modes.map(m => m.id);
+const SPEEDS = WQ_MODES.speeds;
 let selMode = MODE_ORDER.includes(load('wq_mode', 'wave')) ? load('wq_mode', 'wave') : 'wave';
 let selSpeed = clamp(parseInt(load('wq_speed', '1'), 10) || 0, 0, SPEEDS.length - 1);
 let MODE = MODES[selMode];
@@ -407,76 +426,7 @@ let SPD = 1;
 /* =====================================================================
    SHOP DATA
    ===================================================================== */
-const SHOP = {
-  iconColor: { label: 'Icon colour', emoji: '🎨', items: [
-    { id: 'white',  name: 'White',  price: 0,   color: '#ffffff' },
-    { id: 'cyan',   name: 'Cyan',   price: 40,  color: '#34e0ff' },
-    { id: 'pink',   name: 'Pink',   price: 40,  color: '#ff6bd6' },
-    { id: 'gold',   name: 'Gold',   price: 40,  color: '#ffd166' },
-    { id: 'lime',   name: 'Lime',   price: 40,  color: '#b4ff5a' },
-    { id: 'red',    name: 'Red',    price: 60,  color: '#ff4d6d' },
-    { id: 'purple', name: 'Purple', price: 60,  color: '#b46bff' },
-    { id: 'black',  name: 'Shadow', price: 60,  color: '#1a1a24' },
-    { id: 'rainbow',name: 'Rainbow',price: 250, color: '#ffffff', rainbow: true },
-  ]},
-  trailColor: { label: 'Trail colour', emoji: '🌈', items: [
-    { id: 'subject', name: 'Subject colour', price: 0, color: null },
-    { id: 'cyan',   name: 'Cyan',   price: 40, color: '#34e0ff' },
-    { id: 'pink',   name: 'Pink',   price: 40, color: '#ff6bd6' },
-    { id: 'gold',   name: 'Gold',   price: 40, color: '#ffd166' },
-    { id: 'lime',   name: 'Lime',   price: 40, color: '#b4ff5a' },
-    { id: 'orange', name: 'Orange', price: 50, color: '#ff9f5a' },
-    { id: 'red',    name: 'Red',    price: 50, color: '#ff4d6d' },
-    { id: 'purple', name: 'Purple', price: 50, color: '#b46bff' },
-    { id: 'white',  name: 'White',  price: 60, color: '#ffffff' },
-  ]},
-  trailStyle: { label: 'Trail style', emoji: '✨', items: [
-    { id: 'solid',   name: 'Solid',   price: 0 },
-    { id: 'thick',   name: 'Thick',   price: 80 },
-    { id: 'dotted',  name: 'Dotted',  price: 120 },
-    { id: 'sparkle', name: 'Sparkle', price: 180 },
-    { id: 'rainbow', name: 'Rainbow', price: 220 },
-  ]},
-  iconShape: { label: 'Icon shape', emoji: '🔷', items: [
-    { id: 'dart',     name: 'Dart',     price: 0 },
-    { id: 'triangle', name: 'Triangle', price: 60 },
-    { id: 'diamond',  name: 'Diamond',  price: 80 },
-    { id: 'arrow',    name: 'Arrow',    price: 100 },
-    { id: 'rocket',   name: 'Rocket',   price: 150 },
-    { id: 'star',     name: 'Star',     price: 200 },
-  ]},
-  crash: { label: 'Crash effect', emoji: '💥', items: [
-    { id: 'shatter',   name: 'Shatter',   price: 0,   emoji: '🧩' },
-    { id: 'confetti',  name: 'Confetti',  price: 100, emoji: '🎊' },
-    { id: 'stars',     name: 'Stars',     price: 140, emoji: '⭐' },
-    { id: 'pixels',    name: 'Pixels',    price: 140, emoji: '👾' },
-    { id: 'bubbles',   name: 'Bubbles',   price: 160, emoji: '🫧' },
-    { id: 'fireworks', name: 'Fireworks', price: 220, emoji: '🎆' },
-  ]},
-  level: { label: 'Level colour', emoji: '🏔️', items: [
-    { id: 'auto',   name: 'Drifting', price: 0,   hue: null },
-    { id: 'blue',   name: 'Blue',     price: 60,  hue: 215 },
-    { id: 'purple', name: 'Purple',   price: 60,  hue: 275 },
-    { id: 'green',  name: 'Green',    price: 80,  hue: 140 },
-    { id: 'red',    name: 'Red',      price: 80,  hue: 352 },
-    { id: 'orange', name: 'Orange',   price: 80,  hue: 28 },
-    { id: 'pink',   name: 'Pink',     price: 80,  hue: 320 },
-    { id: 'gold',   name: 'Gold',     price: 100, hue: 45 },
-    { id: 'mono',   name: 'Mono',     price: 120, hue: 220, sat: 0.04 },
-    { id: 'rainbow',name: 'Rainbow',  price: 250, rainbow: true },
-  ]},
-  theme: { label: 'Website theme', emoji: '🖼️', items: [
-    { id: 'night',  name: 'Night',  price: 0,   hue: 235, b: ['#5b6bff', '#3b3fd8'], vars: { '--b1': '#5b6bff', '--b2': '#3b3fd8', '--ov': 'rgba(8,6,28,.72)', '--t1': '#34e0ff', '--t2': '#b46bff', '--t3': '#ff6b8b', '--t4': '#ffd166', '--sel': '#ffd166', '--pagebg': '#0b0820' } },
-    { id: 'sunset', name: 'Sunset', price: 150, hue: 345, b: ['#ff8a4d', '#d6336c'], vars: { '--b1': '#ff8a4d', '--b2': '#d6336c', '--ov': 'rgba(44,10,26,.75)', '--t1': '#ffd166', '--t2': '#ff8a4d', '--t3': '#ff4d8d', '--t4': '#b46bff', '--sel': '#ffd166', '--pagebg': '#1d0714' } },
-    { id: 'ocean',  name: 'Ocean',  price: 150, hue: 195, b: ['#22c3e6', '#0b6fb3'], vars: { '--b1': '#22c3e6', '--b2': '#0b6fb3', '--ov': 'rgba(3,22,38,.75)', '--t1': '#7cf7ff', '--t2': '#34b4ff', '--t3': '#5b8cff', '--t4': '#b4ff5a', '--sel': '#7cf7ff', '--pagebg': '#04141f' } },
-    { id: 'forest', name: 'Forest', price: 150, hue: 145, b: ['#3bd16f', '#1d7a45'], vars: { '--b1': '#3bd16f', '--b2': '#1d7a45', '--ov': 'rgba(4,26,14,.75)', '--t1': '#b4ff5a', '--t2': '#4dff91', '--t3': '#34e0c0', '--t4': '#ffd166', '--sel': '#b4ff5a', '--pagebg': '#05160c' } },
-    { id: 'candy',  name: 'Candy',  price: 200, hue: 305, b: ['#ff6bd6', '#a35bff'], vars: { '--b1': '#ff6bd6', '--b2': '#a35bff', '--ov': 'rgba(40,8,52,.72)', '--t1': '#ff9be8', '--t2': '#b99bff', '--t3': '#6be6ff', '--t4': '#fff27a', '--sel': '#fff27a', '--pagebg': '#1a0824' } },
-    { id: 'mono',   name: 'Mono',   price: 200, hue: 220, sat: 0.05, b: ['#9aa0ad', '#555b69'], vars: { '--b1': '#9aa0ad', '--b2': '#555b69', '--ov': 'rgba(12,12,14,.8)', '--t1': '#ffffff', '--t2': '#c8ccd6', '--t3': '#9aa0ad', '--t4': '#e8e8e8', '--sel': '#ffffff', '--pagebg': '#0d0d10' } },
-    { id: 'royal',  name: 'Royal',  price: 250, hue: 45, sat: 0.9, b: ['#f7c948', '#b9770e'], vars: { '--b1': '#f7c948', '--b2': '#b9770e', '--ov': 'rgba(30,20,4,.78)', '--t1': '#fff1a8', '--t2': '#ffd166', '--t3': '#ff9f5a', '--t4': '#ffe9b0', '--sel': '#ffd166', '--pagebg': '#161004' } },
-  ]},
-};
-const CAT_ORDER = ['iconColor', 'iconShape', 'trailColor', 'trailStyle', 'crash', 'level', 'theme'];
-const DEFAULT_EQ = { iconColor: 'white', trailColor: 'subject', trailStyle: 'solid', iconShape: 'dart', crash: 'shatter', level: 'auto', theme: 'night' };
+const SHOP = WQ_SHOP.categories, CAT_ORDER = WQ_SHOP.order, DEFAULT_EQ = WQ_SHOP.defaults;
 
 let coins = parseInt(load('wq_coins', '0'), 10) || 0;
 let owned = new Set(); let equipped = {};
@@ -574,6 +524,7 @@ let curH = 215, curS = 1;
 let RW = 6.5;
 
 function nextQuestion() {
+  if (ADM.forceQ) { lastQ = ADM.forceQ; ADM.forceQ = null; return lastQ; }
   if (!deck.length) {
     deck = shuffle(pool.slice());
     if (lastQ && deck.length > 1 && deck[deck.length - 1] === lastQ) { const t = deck[0]; deck[0] = deck[deck.length - 1]; deck[deck.length - 1] = t; }
@@ -586,12 +537,8 @@ function nextQuestion() {
    WORLD GENERATION  (corridor = keypoints {x, c (centre), g (gap)})
    ===================================================================== */
 function speedAt(d) { return SPD * Math.min(560, 340 + Math.max(0, d / SPD) * 0.011); }
-const DIFFS = [
-  { gap: [2.4, 3.8], first: 2.0, calm: 2.0, d0: 0.0,  start: 450 },   // easy
-  { gap: [0.5, 1.1], first: 0.8, calm: 1.0, d0: 0.35, start: 260 },   // normal
-  { gap: [0.1, 0.5], first: 0.4, calm: 0.6, d0: 0.65, start: 140 },   // hard
-];
-function DF() { return DIFFS[clamp(S.difficulty | 0, 0, 2)]; }
+const DIFFS = WQ_CONFIG.difficulties;
+function DF() { return DIFFS[clamp(S.difficulty | 0, 0, DIFFS.length - 1)]; }
 function diffAt(x) { return Math.min(1, DF().d0 + Math.max(0, x / SPD) / 30000); }
 
 function newWorld() {
@@ -694,7 +641,14 @@ const PATTERNS = {
     }
   },
 };
-const WPS = () => Math.max(1, SPD * 0.75);
+const TERR_LEVELS = WQ_CONFIG.terrainLevels;
+const rint = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+function profileAt(x) {             // terrain rules in force at world position x
+  let idx = clamp(S.terrain | 0, 0, TERR_LEVELS.length - 1), P = TERR_LEVELS[idx];
+  if (P.changing) { const dr = Math.min(1, Math.max(0, x / SPD) / 30000); P = TERR_LEVELS[Math.min(7, 2 + Math.floor(dr * 6))]; }
+  return P;
+}
+const WPS = () => Math.max(1, SPD * 0.75) * (profileAt(w.gx).spacing || 1);
 function calmBase(len, gT) {       // gently wavy corridor to hang obstacles on; returns [xStart, xEnd]
   addSeg(rand(260, 340), clamp(MID - w.gc + rand(-40, 40), -120, 120), gT);
   const xs = w.gx, n = Math.ceil(len / 120);
@@ -742,9 +696,68 @@ Object.assign(PATTERNS, {
     }
   },
 });
-function pickPattern(d) {
-  const table = [['zigzag', 3], ['ramp', 2], ['flat', 1.5], ['stairs', 1.5], ['sine', 2], ['pinch', d > 0.15 ? 1.4 : 0], ['mix', 1.5],
-                 ['saw', d > 0.05 ? 2 : 0], ['funnel', d > 0.1 ? 1.5 : 0], ['drop', 1.2], ['weave', d > 0.1 ? 2.2 : 0], ['spikeRun', d > 0.05 ? 2 : 0], ['gates', d > 0.25 ? 1.6 : 0]];
+Object.assign(PATTERNS, {
+  fewSpikes(d, gT) {       // beginner / easy: just a few spikes
+    const P = profileAt(w.gx), ps = WPS(), gO = Math.max(gT, 270), n = rint(P.spikes[0], P.spikes[1]);
+    const [xs, xe] = calmBase(Math.max(600, 400 + n * 240) * Math.max(1, ps * 0.8), gO);
+    const span = Math.max(200, xe - xs - 320);
+    for (let i = 0; i < n; i++) addSpikes(xs + 160 + (i + rand(0.15, 0.85)) / n * span, Math.random() < 0.5 ? 0 : 1, 1);
+  },
+  floaters(d, gT) {        // boxes and spikes floating in mid-air, always leaving a clear lane along the centre
+    const ps = WPS(), gO = Math.max(gT, 300);
+    const [xs, xe] = calmBase(rand(900, 1400) * Math.max(1, ps * 0.8), gO);
+    let x = xs + 140;
+    while (x < xe - 160) {
+      corr(x); const c = (_top + _bot) / 2, gap = _bot - _top, sgn = Math.random() < 0.5 ? -1 : 1;
+      if (Math.random() < 0.55) {
+        const wd = rand(60, 110), h = rand(46, 72), yc = c + sgn * Math.min(h / 2 + rand(34, 50), gap / 2 - h / 2 - 10);
+        w.blocks.push({ x0: x, x1: x + wd, a: yc - h / 2, b: yc + h / 2, side: 2, float: true });
+        x += wd + rand(230, 330) * ps;
+      } else {
+        const dir = Math.random() < 0.5 ? -1 : 1, off = dir === -sgn ? rand(78, 96) : rand(40, 70);
+        w.haz.push({ x: x + SPIKE_HW, y0: c + sgn * off, dir, h: 44, g: 1 });
+        x += 2 * SPIKE_HW + rand(230, 330) * ps;
+      }
+    }
+  },
+  needle(d, gT) {          // frame-perfect: a narrow channel that follows the exact path of the player
+    const P = profileAt(w.gx), R = MODE.hitR, win = P.needleWin || 12, steps = rint((P.needleSteps || [3, 5])[0], (P.needleSteps || [3, 5])[1]);
+    const g0 = w.gg, lead = 4, tail = 2;
+    if (MODE.swing) {      // momentum: a smooth sine channel instead of sharp corners
+      const gN = 2 * R + win * 3.2, A = 45, P2 = 520, ph = rand(0, 6.28), n = Math.round(steps * 170 / 65), step = 65;
+      const base = clamp(w.gc, bounds(gN)[0] + A, bounds(gN)[1] - A);
+      for (let i = 0; i < lead * 2 + n + tail * 2; i++) {
+        const gi = i < lead * 2 ? lerp(g0, gN, (i + 1) / (lead * 2)) : i < lead * 2 + n ? gN : lerp(gN, gT, (i - lead * 2 - n + 1) / (tail * 2));
+        { const bb = bounds(gi); addKey(w.gx + step, clamp(base + A * Math.sin(ph + 6.283 * (i * step) / P2), bb[0], bb[1]), gi); }
+      }
+      return;
+    }
+    const sl = MODE.slope, gN = 2 * R + win * 2 * sl, L = Math.min(rand(90, 130), 160 / sl);
+    let dir = w.gc > MID ? -1 : 1;
+    for (let i = 0; i < lead + steps + tail; i++) {
+      const gi = i < lead ? lerp(g0, gN, (i + 1) / lead) : i < lead + steps ? gN : lerp(gN, gT, (i - lead - steps + 1) / tail);
+      const [lo, hi] = bounds(gi); let dc = dir * L * sl;
+      if (w.gc + dc > hi || w.gc + dc < lo) { dir = -dir; dc = -dc; }
+      addKey(w.gx + L, clamp(w.gc + dc, lo, hi), gi); dir = -dir;
+    }
+  },
+});
+function pickPattern(d, P) {
+  P = P || {};
+  const corridor = [['zigzag', 3], ['ramp', 2], ['flat', 1.5], ['stairs', 1.5], ['sine', 2], ['pinch', d > 0.15 ? 1.4 : 0], ['mix', 1.5],
+                    ['saw', d > 0.05 ? 2 : 0], ['funnel', d > 0.1 ? 1.5 : 0], ['drop', 1.2]];
+  let sum = 0; corridor.forEach(t => { if (t[0] !== w.lastPat) sum += t[1]; });
+  const table = corridor.slice();
+  if (P.obstacles !== false) {
+    if (P.spikes) { const pr = P.spikeSecProb == null ? 0.5 : P.spikeSecProb; table.push(['fewSpikes', sum * pr / (1 - pr)]); }
+    else {
+      const m = P.obsMult || 1;
+      table.push(['weave', (d > 0.1 ? 2.2 : 0) * m], ['spikeRun', (d > 0.05 ? 2 : 0) * m], ['gates', (d > 0.25 ? 1.6 : 0) * m]);
+      let s2 = 0; table.forEach(t => { if (t[0] !== w.lastPat) s2 += t[1]; });
+      if (P.floaters) table.push(['floaters', s2 * P.floaters / (1 - P.floaters)]);
+      if (P.needle) { s2 = 0; table.forEach(t => { if (t[0] !== w.lastPat) s2 += t[1]; }); table.push(['needle', s2 * P.needle / (1 - P.needle)]); }
+    }
+  }
   let tot = 0; table.forEach(t => { if (t[0] !== w.lastPat) tot += t[1]; });
   let r = Math.random() * tot;
   for (const [name, wt] of table) { if (name === w.lastPat) continue; r -= wt; if (r <= 0) return name; }
@@ -755,8 +768,8 @@ function genNormal(len) {
   const end = w.gx + len;
   while (w.gx < end) {
     if (maybeCustom()) continue;
-    const d = diffAt(w.gx);
-    const pat = pickPattern(d);
+    const P = profileAt(w.gx), d = clamp(diffAt(w.gx) + (P.dOffset || 0), 0, 1);
+    const pat = pickPattern(d, P);
     w.lastPat = pat;
     PATTERNS[pat](d, gapTarget(d));
   }
@@ -820,32 +833,69 @@ const SURF = {
     addBlock(x, wd, side, rand(0.28, 0.42));
     return x + wd + rand(260, 380) * ps;
   },
+  floaters(x, xb, d, ps) {   // floating platforms and floating spikes
+    const k = rint(2, 4);
+    for (let i = 0; i < k && x < xb - 120; i++) {
+      corr(x); const c = (_top + _bot) / 2;
+      if (Math.random() < 0.5) { const wd = rand(160, 300); if (x + wd > w.gx - 30) break; w.blocks.push({ x0: x, x1: x + wd, a: c - 15, b: c + 15, side: 2, float: true }); x += wd + rand(260, 380) * ps; }
+      else { w.haz.push({ x, y0: c + rand(-30, 30), dir: Math.random() < 0.5 ? -1 : 1, h: 44, g: 1 }); x += 2 * SPIKE_HW + rand(280, 380) * ps; }
+    }
+    return x;
+  },
+  frameChain(x, xb, d, ps) { // frame-perfect rhythm: alternating spikes just far enough apart
+    const P = profileAt(x), win = P.needleWin || 12, k = rint(3, 6);
+    let side = Math.random() < 0.5 ? 0 : 1;
+    for (let i = 0; i < k && x < xb - 60; i++) {
+      corr(x); const gap = _bot - _top;
+      addSpike(x, side);
+      x += MODE.id === 'ball' ? Math.max(70, fallDist(gap) + win) : 2 * SPIKE_HW + win;
+      side = 1 - side;
+    }
+    return x + rand(300, 400) * ps;
+  },
   longrun(x, xb, d, ps) { const side = Math.random() < 0.5 ? 0 : 1; const wd = addSpikes(x, side, 4 + Math.floor(Math.random() * 3)); return x + wd + rand(280, 400) * ps; },
 };
 let lastSurf = '';
-function pickSurf(d) {
+function fallDist(gap) {          // horizontal distance the ball needs to fall from one surface to the other
+  const dy = Math.max(30, gap - 2 * RW), dCap = MODE.ucap / MODE.G, yCap = 0.5 * MODE.G * dCap * dCap;
+  return dy <= yCap ? Math.sqrt(2 * dy / MODE.G) : dCap + (dy - yCap) / MODE.ucap;
+}
+function pickSurf(d, P) {
+  P = P || {};
   const t = [['spikes', 3], ['alt', 2.5], ['block', 2], ['double', d > 0.2 ? 1.5 : 0], ['zigblocks', d > 0.15 ? 1.5 : 0], ['longrun', d > 0.3 ? 1 : 0], ['gate', d > 0.1 ? 1.6 : 0], ['canyon', d > 0.2 ? 1.2 : 0]];
-  let tot = 0; t.forEach(a => { if (a[0] !== lastSurf) tot += a[1]; });
-  let r = Math.random() * tot;
+  const sum = () => { let z = 0; t.forEach(a => { if (a[0] !== lastSurf) z += a[1]; }); return z; };
+  if (P.floaters) t.push(['floaters', sum() * P.floaters / (1 - P.floaters)]);
+  if (P.needle) t.push(['frameChain', sum() * P.needle / (1 - P.needle)]);
+  let r = Math.random() * sum();
   for (const [n, wt] of t) { if (n === lastSurf) continue; r -= wt; if (r <= 0) return n; }
   return 'spikes';
 }
 function genSurface(len) {
-  const end = w.gx + len, ps = Math.max(1, SPD * 0.75);
+  const end = w.gx + len, ps0 = Math.max(1, SPD * 0.75);
   while (w.gx < end) {
     if (maybeCustom()) continue;
-    const d = diffAt(w.gx);
+    const P = profileAt(w.gx), d = clamp(diffAt(w.gx) + (P.dOffset || 0), 0, 1);
+    const sp = P.spacing || 1, ps = ps0 * (MODE.id === 'spider' ? sp : Math.max(0.8, sp));
     const opts = d < 0.25 ? [330, 370, 410] : [270, 310, 350, 390];
     const gT = Math.min(440, opts[Math.floor(Math.random() * opts.length)] * SPEEDCFG.gap);
     addSeg(rand(240, 380), clamp(MID + rand(-35, 35) - w.gc, -90, 90), gT);
-    const secLen = clamp(rand(1000, 1700) * Math.max(1, ps * 0.8), 520, Math.max(520, end - w.gx - 260));   // stop at the next question
+    const secLen = clamp(rand(1000, 1700) * Math.max(1, ps0 * 0.8), 520, Math.max(520, end - w.gx - 260));   // stop at the next question
     const x0 = w.gx;
     if (Math.random() < 0.4) {      // rolling hills
-      const [lo, hi] = bounds(gT), A = rand(30, 60), P = rand(900, 1300), ph = rand(0, 6.28), base = clamp(w.gc, lo + A, hi - A);
-      for (let xx = 0; xx < secLen; ) { xx += 110; addSeg(110, base + A * Math.sin(ph + 6.283 * xx / P) - w.gc, gT); }
+      const [lo, hi] = bounds(gT), A = rand(30, 60), P2 = rand(900, 1300), ph = rand(0, 6.28), base = clamp(w.gc, lo + A, hi - A);
+      for (let xx = 0; xx < secLen; ) { xx += 110; addSeg(110, base + A * Math.sin(ph + 6.283 * xx / P2) - w.gc, gT); }
     } else addSeg(secLen, rand(-0.03, 0.03) * secLen, gT);
-    let x = x0 + 160; const xb = x0 + secLen - 140;
-    while (x < xb - 150) { const name = pickSurf(d); lastSurf = name; x = SURF[name](x, xb, d, ps); }
+    const xb = x0 + secLen - 140;
+    if (P.obstacles === false) continue;
+    if (P.spikes) {                 // beginner / easy: a handful of single spikes, nothing else
+      if (Math.random() < (P.spikeSecProb == null ? 0.5 : P.spikeSecProb)) {
+        const span = Math.max(200, xb - (x0 + 200)), n = Math.max(1, Math.min(rint(P.spikes[0], P.spikes[1]), Math.floor(span / 190)));
+        for (let i = 0; i < n; i++) addSpikes(x0 + 200 + (i + rand(0.15, 0.85)) / n * span, Math.random() < 0.5 ? 0 : 1, 1);
+      }
+      continue;
+    }
+    let x = x0 + 160;
+    while (x < xb - 150) { const name = pickSurf(d, P); lastSurf = name; x = SURF[name](x, xb, d, ps); }
   }
 }
 
@@ -871,7 +921,7 @@ function genEvent() {
 
 function makeTunnelSpikes(ev) {
   const pending = w.events.filter(e => !e.resolved).length;
-  const qn = stats.answered + pending + 1, N = S.spikeAfter;
+  const qn = stats.answered + pending + 1 + ADM.qBonus, N = S.spikeAfter;
   ev.tier = N > 0 ? Math.floor((qn - 1) / N) : 0;
   ev.spiky = ev.tier >= 1;
   const tier = ev.tier, surf = !!MODE.surface, ps = Math.max(1, SPD * 0.75);
@@ -1058,7 +1108,7 @@ function startGame(set) {
   sfx.start();
   startRun();
 }
-function bestKey() { return 'wq_best_' + curSet.id + '_' + selMode + '_' + SPEEDCFG.id; }
+function bestKey() { return 'wq_best_' + curSet.id + '_' + selMode + '_' + SPEEDCFG.id + (S.terrain === 4 ? '' : '_t' + S.terrain); }
 
 function startRun() {
   if (w) w.events.forEach(ev => { if (!ev.announced) deck.push(ev.q); });
@@ -1071,7 +1121,7 @@ function startRun() {
   run = { score: 0, correct: 0 };
   shake = 0; flashT = 0; activeEv = null;
   setBanner(null);
-  $('hudAttempt').textContent = 'ATTEMPT ' + attempt + ' • ' + MODE.name.toUpperCase() + ' • ' + SPEEDCFG.label.toUpperCase();
+  $('hudAttempt').textContent = 'ATTEMPT ' + attempt + ' • ' + MODE.name.toUpperCase() + ' • ' + SPEEDCFG.label.toUpperCase() + ' • ' + TERR_LEVELS[clamp(S.terrain | 0, 0, TERR_LEVELS.length - 1)].name.toUpperCase();
   hudCache = {};
   ensureWorld();
   if (MODE.surface) { corr(0); p.y = _bot - RW; p.dir = 1; p.grounded = true; }
@@ -1166,7 +1216,7 @@ function stepPlay(dt) {
   const tot = speedAt(p.x) * dt;
   const n = Math.max(1, Math.ceil(tot / 5)), d = tot / n;
   if (MODE.surface) {
-    if (taps > 0) { taps = 0; p.buf = 0.14; }
+    if (taps > 0) { taps = 0; p.buf = profileAt(p.x).tapBuffer || 0.14; }
   } else if (MODE.swing) {
     while (taps > 0) { taps--; p.dir = -p.dir; }
   } else {
@@ -1177,7 +1227,7 @@ function stepPlay(dt) {
   }
   for (let i = 0; i < n; i++) {
     if (MODE.surface) {
-      if (!stepSurface(d, dt / n)) { die(); return; }
+      if (!stepSurface(d, dt / n)) { if (ADM.god) adminRescue(); else { die(); return; } }
     } else {
       p.x += d;
       if (MODE.swing) {
@@ -1188,7 +1238,7 @@ function stepPlay(dt) {
     }
     resolveChoice();
     updateSpikes();
-    if (hit()) { die(); return; }
+    if (hit()) { if (ADM.god) adminRescue(); else { die(); return; } }
   }
   if (p.tele) { p.tele.t += dt; if (p.tele.t > 0.25) p.tele = null; }
   ensureWorld();
@@ -1202,7 +1252,7 @@ function stepPlay(dt) {
   refreshHud();
 }
 
-function coinsFor(streak) { return SPEEDCFG.coins + Math.min(10, 2 * Math.max(0, streak - 1)); }
+function coinsFor(streak) { const c = WQ_CONFIG.coins || { streakBonus: 2, streakMax: 10 }; return SPEEDCFG.coins + Math.min(c.streakMax, c.streakBonus * Math.max(0, streak - 1)); }
 
 function resolveChoice() {
   for (const ev of w.events) {
@@ -1347,6 +1397,12 @@ function drawWorld(camX) {
   {
     for (const b of w.blocks) {
       if (b.x1 < x0 || b.x0 > x1) continue;
+      if (b.float) {
+        ctx.fillStyle = wallFill; ctx.fillRect(b.x0, b.a, b.x1 - b.x0, b.b - b.a);
+        ctx.lineJoin = 'round'; ctx.strokeStyle = edge; ctx.strokeRect(b.x0, b.a, b.x1 - b.x0, b.b - b.a);
+        ctx.globalAlpha = 0.28; ctx.lineWidth = 11; ctx.strokeRect(b.x0, b.a, b.x1 - b.x0, b.b - b.a); ctx.globalAlpha = 1; ctx.lineWidth = 3.5; ctx.strokeRect(b.x0, b.a, b.x1 - b.x0, b.b - b.a);
+        continue;
+      }
       ctx.fillStyle = wallFill; ctx.fillRect(b.x0, b.a, b.x1 - b.x0, b.b - b.a);
       corr(b.x0); const ya = b.side ? _bot : _top; corr(b.x1); const yb = b.side ? _bot : _top;
       const e = b.side ? b.a : b.b;
@@ -1475,6 +1531,7 @@ function draw() {
   drawParticleList(ctx, particles);
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (ADM.god) { ctx.fillStyle = 'rgba(255,209,102,.85)'; ctx.font = '800 14px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText('ADMIN • INVINCIBLE', 12, S.fps ? 26 : 10); }
   if (state === 'dead') {
     if (flashT > 0) { ctx.fillStyle = `rgba(255,255,255,${flashT * 0.55})`; ctx.fillRect(0, 0, canvas.width, canvas.height); }
     const k = clamp(deadT / 0.25, 0, 1);
@@ -1712,6 +1769,8 @@ addEventListener('keydown', e => {
     if (state === 'play' || state === 'dead') { e.preventDefault(); if (!e.repeat) taps++; }
     keyDown = true; ensureAudio();
   } else if (e.code === 'Escape' || e.code === 'KeyP') {
+    if ($('adminLogin').classList.contains('show')) { openSettings(settingsFrom); return; }
+    if ($('admin').classList.contains('show')) { openSettings(settingsFrom); return; }
     if ($('settings').classList.contains('show')) { closeSettings(); return; }
     if (state === 'editor') { if (edArmed) { edArmed = null; edBuildTools(); } else { ed = null; openTerrain(); } return; }
     if (state === 'terrain') { showMenu(); return; }
@@ -2097,6 +2156,112 @@ window.addEventListener('keydown', e => {
   if ((e.code === 'Delete' || e.code === 'Backspace') && edSel && document.activeElement.tagName !== 'TEXTAREA') { ed.it.splice(ed.it.indexOf(edSel), 1); edSel = null; edDraw(); e.preventDefault(); }
 });
 
+
+/* =====================================================================
+   ADMIN PANEL  (code is set in config.js)
+   ===================================================================== */
+function adminRescue() {            // invincible mode: keep the player alive inside the corridor
+  corr(p.x); p.y = clamp(p.y, _top + RW + 2, _bot - RW - 2);
+  if (MODE.surface) { p.grounded = false; p.u = 0; }
+}
+let admTester = { setIdx: 0, filter: '' };
+function openLogin() {
+  hideAll(); $('adminMsg').textContent = ''; $('adminCodeIn').value = ''; $('adminLogin').classList.add('show');
+  setTimeout(() => $('adminCodeIn').focus(), 60);
+}
+function tryAdminLogin() {
+  const now = Date.now();
+  if (now < ADM.lockUntil) { $('adminMsg').textContent = 'Too many wrong tries. Wait ' + Math.ceil((ADM.lockUntil - now) / 1000) + ' s.'; return; }
+  const v = $('adminCodeIn').value.trim();
+  if (ADMIN_CODE && v === ADMIN_CODE) { ADM.on = true; ADM.fails = 0; sfx.buy(); openAdmin(); return; }
+  ADM.fails++; sfx.wrong();
+  if (ADM.fails >= 5) { ADM.lockUntil = now + 30000; ADM.fails = 0; $('adminMsg').textContent = 'Locked for 30 seconds.'; }
+  else $('adminMsg').textContent = 'Wrong code.';
+  $('adminCodeIn').value = '';
+}
+function openAdmin() { hideAll(); renderAdmin(); $('admin').classList.add('show'); }
+function adm(msg) { const m = $('admMsg'); if (m) m.textContent = msg; }
+function swapQuestion(ev, q) {
+  if (ev.q) deck.push(ev.q);
+  ev.q = q; const wrong = q.wrong[Math.floor(Math.random() * q.wrong.length)];
+  ev.opts = ev.correctIdx === 0 ? [q.a, wrong] : [wrong, q.a];
+}
+function adminAsk(set, q) {
+  ADM.forceQ = q;
+  if (w && p && stats && !testing && (state === 'pause')) {          // a run is in progress (opened from the pause menu)
+    const ev = w.events.find(e => !e.announced);
+    if (ev) { swapQuestion(ev, q); ADM.forceQ = null; }
+    else w.nextEventAt = Math.min(w.nextEventAt, w.gx);
+    adm('Queued! Close the settings and resume — that question is next.');
+  } else { ADM.qBonus = ADM.qBonus; startGame(set); }               // otherwise start a fresh game that asks it first
+}
+function renderAdmin() {
+  const root = $('admBody'), keep = $('admin').scrollTop; root.innerHTML = '';
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const sec = t => root.appendChild(el('div', 'adm-sec', t.toUpperCase()));
+  const row = (label, ...kids) => { const r = el('div', 'adm-row'); r.appendChild(el('span', 'lb', label)); kids.forEach(k => r.appendChild(k)); root.appendChild(r); return r; };
+  const btn = (t, fn) => { const b = el('button', 'mini', t); b.addEventListener('click', () => { sfx.click(); fn(b); }); return b; };
+  const sure = (t, fn) => btn(t, b => { if (b.dataset.armed) { fn(); } else { b.dataset.armed = '1'; const o = b.textContent; b.textContent = 'Sure? Click again'; setTimeout(() => { delete b.dataset.armed; b.textContent = o; }, 3000); } });
+  const num = (v) => { const i = el('input'); i.type = 'number'; i.value = v; return i; };
+  root.appendChild(el('div', null, '')).id = 'admMsg';
+
+  sec('Coins & shop');
+  const cl = el('span', 'lb', '🪙 ' + coins);
+  const coinRow = row('Coins:'); coinRow.firstChild.textContent = '🪙 ' + coins;
+  [100, 1000, 10000].forEach(n => coinRow.appendChild(btn('+' + n.toLocaleString(), () => { coins += n; saveShop(); renderAdmin(); })));
+  const ci = num(coins); coinRow.appendChild(ci); coinRow.appendChild(btn('Set coins', () => { coins = Math.max(0, parseInt(ci.value, 10) || 0); saveShop(); renderAdmin(); }));
+  row('Shop items', btn('🔓 Unlock ALL', () => { for (const c of CAT_ORDER) SHOP[c].items.forEach(it => owned.add(c + ':' + it.id)); saveShop(); adm('Everything unlocked.'); }),
+      sure('🔒 Lock all (reset shop)', () => { owned = new Set(); equipped = {}; saveShop(); applyTheme(); adm('Shop reset (coins kept).'); }));
+
+  sec('Game cheats');
+  const god = btn(ADM.god ? 'ON' : 'OFF', () => { ADM.god = !ADM.god; renderAdmin(); }); if (ADM.god) god.classList.add('on');
+  row('Invincible (no crashes)', god);
+  const qb = num(ADM.qBonus);
+  const N = S.spikeAfter, tier = N > 0 ? Math.floor(((stats ? stats.answered : 0) + ADM.qBonus) / N) : 0;
+  row('Count as N extra questions answered (jumps to spiky tiers; spike tier now: ' + tier + ')', qb,
+      btn('Set', () => { ADM.qBonus = Math.max(0, parseInt(qb.value, 10) || 0); renderAdmin(); adm('Applies to the next questions generated (restart a run to see it right away).'); }));
+
+  sec('Data tools');
+  row('Best scores', sure('Reset all best scores', () => { try { Object.keys(localStorage).filter(k => k.startsWith('wq_best_')).forEach(k => localStorage.removeItem(k)); } catch (e) {} best = 0; adm('Best scores cleared.'); }));
+  row('My terrains (' + TL.length + ')', sure('Clear all my terrains', () => { TL = []; saveTL(); renderAdmin(); adm('Terrains cleared.'); }));
+  const ta = el('textarea', 'codes'); ta.style.height = '70px'; ta.placeholder = 'Export fills this box. Paste an export here and press Import to restore progress.'; ta.spellcheck = false;
+  row('All progress', btn('Export', () => { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('wq_')) o[k] = localStorage.getItem(k); } } catch (e) {} ta.value = JSON.stringify(o); adm('Exported ' + Object.keys(o).length + ' saved values. Copy the text below.'); }),
+      sure('Import (replaces progress)', () => {
+        try {
+          const o = JSON.parse(ta.value); if (!o || typeof o !== 'object' || Array.isArray(o)) throw 0;
+          const ks = Object.keys(o); if (!ks.length || ks.some(k => !k.startsWith('wq_') || typeof o[k] !== 'string')) throw 0;
+          ks.forEach(k => store(k, o[k])); adm('Imported — reloading…'); setTimeout(() => location.reload(), 400);
+        } catch (e) { adm('That is not a valid export.'); }
+      }));
+  root.appendChild(ta);
+
+  sec('Question tester');
+  const sets = getSets();
+  const sel = el('select'); sets.forEach((st, i) => { const o = el('option', null, st.name + ' (' + buildPool(st).length + ')'); o.value = i; if (i === admTester.setIdx) o.selected = true; sel.appendChild(o); });
+  const fi = el('input'); fi.type = 'text'; fi.placeholder = 'search…'; fi.value = admTester.filter; fi.style.flex = '1';
+  row('Set', sel, fi);
+  const list = el('div', 'q-list'); root.appendChild(list);
+  const fill = () => {
+    list.innerHTML = ''; const set = sets[admTester.setIdx]; if (!set) return;
+    const f = admTester.filter.toLowerCase(), pool2 = buildPool(set).filter(q => !f || q.q.toLowerCase().includes(f) || q.a.toLowerCase().includes(f));
+    pool2.slice(0, 80).forEach(q => {
+      const it = el('div', 'q-item'); const qt = el('div', 'qt'); qt.appendChild(document.createTextNode(q.q + '  '));
+      const b = el('b', null, '✔ ' + q.a); qt.appendChild(b); const sm = el('small', null, '✘ ' + q.wrong.join(' / ') + '   •   ' + q.set); qt.appendChild(sm);
+      it.append(qt, btn('▶ Ask this', () => adminAsk(set, q))); list.appendChild(it);
+    });
+    if (!pool2.length) list.appendChild(el('div', 'sub', 'No questions match.'));
+    else if (pool2.length > 80) list.appendChild(el('div', 'sub', 'Showing 80 of ' + pool2.length + ' — use search to narrow down.'));
+  };
+  sel.addEventListener('change', () => { admTester.setIdx = parseInt(sel.value, 10); fill(); });
+  fi.addEventListener('input', () => { admTester.filter = fi.value; fill(); });
+  fill();
+  $('admin').scrollTop = keep;
+}
+$('adminGo').addEventListener('click', tryAdminLogin);
+$('adminCodeIn').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') tryAdminLogin(); });
+$('adminLoginBack').addEventListener('click', () => openSettings(settingsFrom));
+$('adminBack').addEventListener('click', () => openSettings(settingsFrom));
+
 /* =====================================================================
    SETTINGS UI
    ===================================================================== */
@@ -2104,8 +2269,9 @@ const SETTING_DEFS = [
   { sec: 'Sound' },
   { key: 'volume', label: 'Volume', type: 'range', min: 0, max: 100, step: 5, fmt: v => v + '%' },
   { sec: 'Gameplay' },
-  { key: 'difficulty', label: 'Difficulty', desc: 'Harder = trickier terrain from the start and questions come more often.', type: 'select',
-    options: [[0, 'Easy'], [1, 'Normal'], [2, 'Hard']] },
+  { key: 'terrain', label: 'Terrain difficulty', type: 'levels' },
+  { key: 'difficulty', label: 'Question pace', desc: 'Harder = questions come more often and the first terrain is tighter.', type: 'select',
+    options: WQ_CONFIG.difficulties.map((d, i) => [i, d.name]) },
   { key: 'fastRespawn', label: 'Faster respawn', desc: 'Restart almost instantly after a crash.', type: 'toggle' },
   { key: 'spikeAfter', label: 'Spiky tunnels start after', desc: 'After this many questions even the right tunnel gets spikes, and wrong ones get more.', type: 'select',
     options: [[0, 'Never'], [5, '5 questions'], [8, '8 questions'], [12, '12 questions'], [20, '20 questions']] },
@@ -2136,6 +2302,20 @@ function renderSettings() {
     const lb = document.createElement('div'); lb.className = 'lb'; lb.textContent = def.label; left.appendChild(lb);
     if (def.desc) { const ds = document.createElement('div'); ds.className = 'ds'; ds.textContent = def.desc; left.appendChild(ds); }
     row.appendChild(left);
+    if (def.type === 'levels') {
+      row.style.flexDirection = 'column'; row.style.alignItems = 'stretch';
+      const head = document.createElement('div'); head.style.display = 'flex'; head.style.justifyContent = 'space-between'; head.style.gap = '12px';
+      const nm = document.createElement('span'); nm.style.fontWeight = '900'; nm.style.color = 'var(--sel)';
+      row.removeChild(left); head.appendChild(left); head.appendChild(nm); row.appendChild(head);
+      const r = document.createElement('input'); r.type = 'range'; r.min = 0; r.max = TERR_LEVELS.length - 1; r.step = 1; r.value = clamp(S[def.key] | 0, 0, TERR_LEVELS.length - 1); r.style.width = '100%';
+      const ticks = document.createElement('div'); ticks.style.cssText = 'display:flex;justify-content:space-between;font-size:11px;opacity:.55;padding:0 6px';
+      TERR_LEVELS.forEach((t, i) => { const e = document.createElement('span'); e.textContent = i + 1; ticks.appendChild(e); });
+      const ds = document.createElement('div'); ds.className = 'ds'; ds.style.maxWidth = 'none';
+      const paint = () => { const L = TERR_LEVELS[+r.value]; nm.textContent = (+r.value + 1) + '. ' + L.name; ds.textContent = L.desc; };
+      r.addEventListener('input', paint);
+      r.addEventListener('change', () => { S[def.key] = +r.value; saveSettings(); sfx.click(); });
+      paint(); row.append(r, ticks, ds); list.appendChild(row); return;
+    }
     if (def.type === 'toggle') {
       const b = document.createElement('button'); b.className = 'tg' + (S[def.key] ? ' on' : ''); b.textContent = S[def.key] ? 'ON' : 'OFF';
       b.addEventListener('click', () => { S[def.key] = !S[def.key]; saveSettings(); applySettings(); sfx.click(); b.className = 'tg' + (S[def.key] ? ' on' : ''); b.textContent = S[def.key] ? 'ON' : 'OFF'; });
@@ -2169,6 +2349,15 @@ function renderSettings() {
     rb.textContent = 'Done ✔'; sfx.buy();
   });
   row.append(left, rb); list.appendChild(row);
+  if (ADMIN_CODE) {
+    const h2 = document.createElement('div'); h2.className = 'set-sec'; h2.textContent = 'ADMIN'; list.appendChild(h2);
+    const r2 = document.createElement('div'); r2.className = 'set-row';
+    const l2 = document.createElement('div'); const lb2 = document.createElement('div'); lb2.className = 'lb'; lb2.textContent = 'Admin panel';
+    const ds2 = document.createElement('div'); ds2.className = 'ds'; ds2.textContent = 'Needs the 4-digit admin code.'; l2.append(lb2, ds2);
+    const b2 = document.createElement('button'); b2.className = 'tg'; b2.textContent = ADM.on ? '🔓 Open' : '🔒 Unlock';
+    b2.addEventListener('click', () => { sfx.click(); if (ADM.on) openAdmin(); else openLogin(); });
+    r2.append(l2, b2); list.appendChild(r2);
+  }
 }
 function openSettings(from) {
   settingsFrom = from; resetArmed = false; hideAll(); renderSettings(); $('settings').classList.add('show');
@@ -2206,7 +2395,7 @@ window.__wq = {
   corr: x => { corr(x); return [_top, _bot]; },
   setBot(v) { botHold = v; }, tap() { taps++; },
   start(i, mode, speed) { if (mode) selMode = mode; if (speed != null) selSpeed = speed; startGame(getSets()[i]); },
-  openShop, tileClick, SHOP, eq, MID, get MODE() { return MODE; }, get S() { return S; }, get solids() { return solids; }, genCustom, spikeHit, addCodes, encodeSection, decodeSection, edBlank, startTest, get TL() { return TL; }, get ed() { return ed; }, set ed(v) { ed = v; }, get testing() { return testing; },
+  openShop, tileClick, SHOP, eq, MID, get MODE() { return MODE; }, get S() { return S; }, get solids() { return solids; }, genCustom, spikeHit, profileAt, TERR_LEVELS, genNormal, newWorld, getW: () => w, ADM, get ADMIN_CODE() { return ADMIN_CODE; }, openAdmin, openLogin, tryAdminLogin, renderAdmin, adminAsk, addCodes, encodeSection, decodeSection, edBlank, startTest, get TL() { return TL; }, get ed() { return ed; }, set ed(v) { ed = v; }, get testing() { return testing; },
 };
 })();
 </script>
