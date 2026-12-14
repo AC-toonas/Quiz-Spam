@@ -40,6 +40,9 @@ window.WQ_CONFIG = {
     { name: 'Hard',   gap: [0.1, 0.5], first: 0.4, calm: 0.6, d0: 0.65, start: 140 },
   ],
 
+  /* questionLead: how many seconds EARLIER the question text appears before the tunnels split (bigger = more time to read) */
+  questionLead: 1.6,
+
   /* TERRAIN DIFFICULTY  (the slider in Settings; this list is the slider's stops, in order)
      Every level can use these fields. Leave a field out to use its default.
        name, desc    what the slider shows

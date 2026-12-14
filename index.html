@@ -66,6 +66,26 @@
   }
   .icon-btn:hover { background: rgba(255,255,255,.18); }
 
+  /* ---------- Custom questions / custom icon editors ---------- */
+  .cq-wrap { width: 100%; max-width: 860px; text-align: left; }
+  .cq-box { background: rgba(255,255,255,.07); border: 2px solid rgba(255,255,255,.16); border-radius: 14px; padding: 12px 14px; margin: 10px 0; }
+  .cq-box h3 { margin: 0 0 8px; font-size: 14px; letter-spacing: 2px; opacity: .75; }
+  .cq-in { width: 100%; box-sizing: border-box; padding: 9px 11px; border-radius: 9px; border: 2px solid rgba(255,255,255,.25); background: rgba(0,0,0,.3); color: #fff; font: inherit; font-size: 15px; margin: 3px 0; }
+  .cq-in:focus { outline: none; border-color: var(--sel); }
+  textarea.cq-in { min-height: 110px; resize: vertical; font-family: Consolas, monospace; font-size: 13px; }
+  .cq-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .cq-q { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 9px; background: rgba(0,0,0,.22); margin: 4px 0; font-size: 14px; }
+  .cq-q .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cq-x { border: 2px solid rgba(255,255,255,.3); background: rgba(255,255,255,.1); color: #fff; border-radius: 8px; padding: 3px 9px; cursor: pointer; font-weight: 800; }
+  .cq-x:hover { background: rgba(255,255,255,.22); }
+  .cq-box .sub, .ce-card .sub { font-size: 13px; margin: 4px 0 8px; }
+  .cq-msg { min-height: 20px; font-size: 14px; margin: 4px 0; }
+  .ce-card { background: rgba(255,255,255,.07); border: 2px solid rgba(255,255,255,.18); border-radius: 16px; padding: 16px 18px; max-width: 560px; width: 100%; }
+  .ce-card canvas { background: #12102e; border-radius: 10px; border: 2px solid rgba(255,255,255,.2); max-width: 100%; }
+  .ce-sw { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 8px 0; }
+  .ce-sw button { width: 28px; height: 28px; border-radius: 8px; border: 2px solid rgba(255,255,255,.5); cursor: pointer; }
+  input[type=color] { width: 70px; height: 44px; border: 2px solid rgba(255,255,255,.5); border-radius: 10px; background: none; cursor: pointer; padding: 0; }
+
   /* ---------- Overlays ---------- */
   .overlay {
     position: fixed; inset: 0; z-index: 10; display: none; flex-direction: column; align-items: center;
@@ -231,12 +251,14 @@
     <span class="coinbox" id="menuCoins">🪙 0</span>
     <button class="btn alt" id="btnShop" style="padding:7px 18px;font-size:16px">🛒 Shop</button>
     <button class="btn alt" id="btnTerrain" style="padding:7px 18px;font-size:16px">🧱 Terrain</button>
+    <button class="btn alt" id="btnCustQ" style="padding:7px 18px;font-size:16px">📝 My Questions</button>
     <button class="btn alt" id="btnSettings" style="padding:7px 18px;font-size:16px">⚙ Settings</button>
   </div>
   <div class="group">
     <div class="group-label">MODE</div>
     <div class="seg" id="modeRow"></div>
     <div class="desc" id="modeDesc"></div>
+    <div class="seg" id="sizeRow" style="margin-top:8px"></div>
   </div>
   <div class="group">
     <div class="group-label">SPEED</div>
@@ -319,6 +341,21 @@
   <h2>🛠 Admin panel</h2>
   <div class="adm-wrap" id="admBody"></div>
   <div class="btn-row"><button class="btn" id="adminBack">⬅ Back</button></div>
+</div>
+
+<!-- MY QUESTIONS -->
+<div class="overlay" id="custQ" style="justify-content:flex-start">
+  <h2>📝 My Questions</h2>
+  <div class="sub">Make your own practice sets. They show up in the subject list on the main menu (they are not mixed into "Mixed General Knowledge").</div>
+  <div class="cq-wrap" id="cqBody"></div>
+  <div class="btn-row"><button class="btn" id="cqBack">⬅ Back</button></div>
+</div>
+
+<!-- CUSTOM COLOUR / ICON EDITOR (shop) -->
+<div class="overlay" id="custEdit">
+  <h2 id="ceTitle">Custom</h2>
+  <div class="ce-card" id="ceBody"></div>
+  <div class="btn-row"><button class="btn" id="ceSave">✔ Save</button><button class="btn alt" id="ceClose">Close</button></div>
 </div>
 
 <!-- SETTINGS -->
@@ -404,7 +441,7 @@ function load(key, def) { try { const v = localStorage.getItem(key); return v ==
    SETTINGS
    ===================================================================== */
 const DEF_SET = Object.assign({ volume: 70, fastRespawn: false, shake: true, deathFx: true, flash: true, crashText: true, attemptText: true,
-                  bigText: false, fps: false, hitbox: false, autoPause: true, spikeAfter: 8, difficulty: 1, customFreq: 1, terrain: 4 }, WQ_CONFIG.defaultSettings || {});
+                  bigText: false, fps: false, hitbox: false, autoPause: true, spikeAfter: 8, difficulty: 1, customFreq: 1, terrain: 4, paths3: 1 }, WQ_CONFIG.defaultSettings || {});
 const S = Object.assign({}, DEF_SET);
 try { Object.assign(S, JSON.parse(load('wq_settings', '{}'))); } catch (e) {}
 const ADMIN_CODE = /^\d{4}$/.test(String(WQ_CONFIG.adminCode || '')) ? String(WQ_CONFIG.adminCode) : null;
@@ -417,9 +454,16 @@ function saveSettings() { store('wq_settings', JSON.stringify(S)); }
 const MODES = {}; WQ_MODES.modes.forEach(m => { MODES[m.id] = m; });
 const MODE_ORDER = WQ_MODES.modes.map(m => m.id);
 const SPEEDS = WQ_MODES.speeds;
-let selMode = MODE_ORDER.includes(load('wq_mode', 'wave')) ? load('wq_mode', 'wave') : 'wave';
+let selMode = load('wq_mode', 'wave'), selSize = load('wq_size', 'normal') === 'mini' ? 'mini' : 'normal';
+if (selMode === 'mini') { selMode = 'wave'; selSize = 'mini'; }          // old saves: Mini Wave used to be its own mode
+if (!MODE_ORDER.includes(selMode)) selMode = 'wave';
+function resolveMode(id, size) {                  // base mode + the Mini overrides when the Mini size is picked
+  const b = MODES[id];
+  return size === 'mini' && b.mini ? Object.assign({}, b, b.mini, { name: b.name + ' (Mini)' }) : b;
+}
+const MOM = () => !!(MODE.swing || MODE.ufo);       // momentum-style flyers (smooth, sine-like terrain)
 let selSpeed = clamp(parseInt(load('wq_speed', '1'), 10) || 0, 0, SPEEDS.length - 1);
-let MODE = MODES[selMode];
+let MODE = resolveMode(selMode, selSize);
 let SPEEDCFG = SPEEDS[selSpeed];
 let SPD = 1;
 
@@ -434,10 +478,36 @@ try { owned = new Set(JSON.parse(load('wq_owned', '[]'))); } catch (e) {}
 try { equipped = JSON.parse(load('wq_equip', '{}')) || {}; } catch (e) {}
 function saveShop() { store('wq_coins', coins); store('wq_owned', JSON.stringify([...owned])); store('wq_equip', JSON.stringify(equipped)); }
 function isOwned(cat, it) { return it.price === 0 || owned.has(cat + ':' + it.id); }
+let CST = {}; try { CST = JSON.parse(load('wq_cstyle', '{}')) || {}; } catch (e) { CST = {}; }
+function saveCST() { store('wq_cstyle', JSON.stringify(CST)); }
+let customImg = null;
+function loadCustomImg() {
+  customImg = null;
+  if (typeof CST.icon !== 'string' || !/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(CST.icon) || CST.icon.length > 120000) return;
+  const im = new Image(); im.onload = () => { customImg = im; }; im.src = CST.icon;
+}
+function hexToHS(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return [215, 1];
+  const n = parseInt(m[1], 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, l = (mx + mn) / 2;
+  let h = 0; if (d) { h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360; }
+  const sat = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+  return [Math.round(h), clamp(sat, 0.08, 1)];
+}
+const okHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+function withCustom(cat, it) {      // fills a 'custom' shop item with the player's own colour
+  if (!it.custom) return it;
+  if (cat === 'iconColor') return Object.assign({}, it, { color: okHex(CST.iconColor) ? CST.iconColor : '#ff9f5a' });
+  if (cat === 'trailColor') return Object.assign({}, it, { color: okHex(CST.trailColor) ? CST.trailColor : '#34e0ff' });
+  if (cat === 'level') { const [h, sa] = hexToHS(okHex(CST.levelColor) ? CST.levelColor : '#3b6bff'); return Object.assign({}, it, { hue: h, sat: sa }); }
+  return it;
+}
 function eq(cat) {
   const list = SHOP[cat].items;
-  return list.find(i => i.id === equipped[cat] && isOwned(cat, i)) || list.find(i => i.id === DEFAULT_EQ[cat]);
+  const it = list.find(i => i.id === equipped[cat] && isOwned(cat, i)) || list.find(i => i.id === DEFAULT_EQ[cat]);
+  return withCustom(cat, it);
 }
+loadCustomImg();
 function applyTheme() {
   const t = eq('theme');
   Object.keys(t.vars).forEach(k => document.documentElement.style.setProperty(k, t.vars[k]));
@@ -485,12 +555,12 @@ const sfx = {
 /* =====================================================================
    QUESTIONS
    ===================================================================== */
-function getSets() { return Array.isArray(window.QUESTION_SETS) ? window.QUESTION_SETS : []; }
+function getSets() { return (Array.isArray(window.QUESTION_SETS) ? window.QUESTION_SETS : []).concat(typeof CUSTOM_SETS !== 'undefined' ? CUSTOM_SETS : []); }
 function buildPool(set) {
   const raw = [];
   const add = s => (s.questions || []).forEach(r => raw.push({ r, set: s.name }));
   add(set);
-  if (set.mixAll) getSets().forEach(s => { if (s !== set && !s.mixAll) add(s); });
+  if (set.mixAll) getSets().forEach(s => { if (s !== set && !s.mixAll && !s.custom) add(s); });
   const out = [];
   raw.forEach(({ r, set: sn }) => {
     if (!Array.isArray(r) || r.length < 3) { console.warn('Skipping bad question (need question, answer, 1+ wrong answers):', r); return; }
@@ -657,9 +727,9 @@ function calmBase(len, gT) {       // gently wavy corridor to hang obstacles on;
 }
 Object.assign(PATTERNS, {
   saw(d, gT) {             // rapid small zigzags: pure click spam
-    const n = Math.floor(rand(8, 15)), A = rand(MODE.swing ? 70 : 40, MODE.swing ? 100 : 80);
+    const n = Math.floor(rand(8, 15)), A = rand(MOM() ? 70 : 40, MOM() ? 100 : 80);
     let s = Math.random() < 0.5 ? 1 : -1;
-    for (let i = 0; i < n; i++) { s = dirAwayFromEdge(s); addSeg(Math.max(MODE.swing ? 150 : 80, A / (MODE.maxSlope * rand(0.85, 0.98))), s * A, gT); s = -s; }
+    for (let i = 0; i < n; i++) { s = dirAwayFromEdge(s); addSeg(Math.max(MOM() ? 150 : 80, A / (MODE.maxSlope * rand(0.85, 0.98))), s * A, gT); s = -s; }
   },
   funnel(d, gT) {          // wavy corridor that squeezes in the middle
     const n = Math.floor(rand(10, 15)), step = 90, [lo, hi] = bounds(gT);
@@ -674,7 +744,7 @@ Object.assign(PATTERNS, {
     addSeg(rand(300, 500), rand(-12, 12), Math.max(MINGAP + 20, gT * 0.85));
   },
   weave(d, gT) {           // pillars alternate between ceiling and floor
-    const gO = Math.max(gT, 270), hF = MODE.swing ? 0.34 : 0.42, ps = WPS();
+    const gO = Math.max(gT, 270), hF = MOM() ? 0.34 : 0.42, ps = WPS();
     const [xs, xe] = calmBase(rand(900, 1500) * Math.max(1, ps * 0.8), gO);
     let x = xs + 130, side = Math.random() < 0.5 ? 0 : 1;
     while (x < xe - 150) { const wd = rand(60, 110); addBlock(x, wd, side, hF * rand(0.9, 1.1)); x += wd + rand(230, 330) * ps; side = 1 - side; }
@@ -686,7 +756,7 @@ Object.assign(PATTERNS, {
     while (x < xe - 150) { const n = Math.random() < 0.35 ? 2 : 1; addSpikes(x, side, n); x += n * 2 * SPIKE_HW + rand(200, 300) * ps; if (Math.random() < 0.65) side = 1 - side; }
   },
   gates(d, gT) {           // a ceiling pillar immediately followed by a floor pillar
-    const gO = Math.max(gT, 280), hF = MODE.swing ? 0.36 : 0.46, ps = WPS();
+    const gO = Math.max(gT, 280), hF = MOM() ? 0.36 : 0.46, ps = WPS();
     const [xs, xe] = calmBase(rand(1000, 1500) * Math.max(1, ps * 0.8), gO);
     let x = xs + 130, side = Math.random() < 0.5 ? 0 : 1;
     while (x < xe - 330) {
@@ -723,8 +793,8 @@ Object.assign(PATTERNS, {
   needle(d, gT) {          // frame-perfect: a narrow channel that follows the exact path of the player
     const P = profileAt(w.gx), R = MODE.hitR, win = P.needleWin || 12, steps = rint((P.needleSteps || [3, 5])[0], (P.needleSteps || [3, 5])[1]);
     const g0 = w.gg, lead = 4, tail = 2;
-    if (MODE.swing) {      // momentum: a smooth sine channel instead of sharp corners
-      const gN = 2 * R + win * 3.2, A = 45, P2 = 520, ph = rand(0, 6.28), n = Math.round(steps * 170 / 65), step = 65;
+    if (MOM()) {      // momentum: a smooth sine channel instead of sharp corners
+      const gN = 2 * R + win * (MODE.ufo ? 5 : 3.2), A = 45, P2 = 520, ph = rand(0, 6.28), n = Math.round(steps * 170 / 65), step = 65;
       const base = clamp(w.gc, bounds(gN)[0] + A, bounds(gN)[1] - A);
       for (let i = 0; i < lead * 2 + n + tail * 2; i++) {
         const gi = i < lead * 2 ? lerp(g0, gN, (i + 1) / (lead * 2)) : i < lead * 2 + n ? gN : lerp(gN, gT, (i - lead * 2 - n + 1) / (tail * 2));
@@ -899,21 +969,35 @@ function genSurface(len) {
   }
 }
 
+function evGeom(n) {                 // n answer tunnels split by n-1 rods
+  const H = n === 3 ? 520 : BIG, rt = n === 3 ? 30 : RT, top = MID - H / 2, th = (H - (n - 1) * rt) / n, bands = [], rods = [];
+  for (let k = 0; k < n; k++) { const y0 = top + k * (th + rt); bands.push([y0, y0 + th]); if (k < n - 1) rods.push(y0 + th + rt / 2); }
+  return { n, H, rt, bands, rods };
+}
+function pickPathCount(q) {
+  if (MODE.surface || testing) return 2;
+  const pr = [0, 0.3, 0.6][clamp(S.paths3 | 0, 0, 2)];
+  if (!pr || q.wrong.length < 2) return 2;
+  const seen = stats.answered + w.events.filter(e => !e.resolved).length;
+  return seen >= 2 && Math.random() < pr ? 3 : 2;
+}
 function genEvent() {
   const sp = speedAt(w.gx);
   const q = nextQuestion();
   const announceX = w.gx;
-  const dc = MID - w.gc, dg = BIG - w.gg;
+  const G = evGeom(pickPathCount(q)), HH = G.H;
+  const dc = MID - w.gc, dg = HH - w.gg;
   const transLen = Math.max(450, (Math.abs(dc) + Math.abs(dg) / 2) / 0.8);
-  addKey(w.gx + transLen, MID, BIG);
-  addKey(w.gx + sp * DF().calm, MID, BIG);
+  addKey(w.gx + transLen, MID, HH);
+  addKey(w.gx + sp * DF().calm, MID, HH);
   const splitX = w.gx;
   const tunnelLen = Math.max(950, sp * 2.6);
-  addKey(splitX + tunnelLen, MID, BIG);
-  const wrong = q.wrong[Math.floor(Math.random() * q.wrong.length)];
-  const correctIdx = Math.random() < 0.5 ? 0 : 1;
-  const opts = correctIdx === 0 ? [q.a, wrong] : [wrong, q.a];
-  const ev = { q, opts, correctIdx, announceX, splitX, tunnelEnd: splitX + tunnelLen,
+  addKey(splitX + tunnelLen, MID, HH);
+  const wrongs = shuffle(q.wrong.slice()).slice(0, G.n - 1);
+  const correctIdx = Math.floor(Math.random() * G.n);
+  const opts = wrongs.slice(); opts.splice(correctIdx, 0, q.a);
+  const lead = (WQ_CONFIG.questionLead == null ? 1.6 : WQ_CONFIG.questionLead) * sp;     // the banner shows this much earlier
+  const ev = { q, opts, correctIdx, announceX, showX: announceX - lead, n: G.n, bands: G.bands, rods: G.rods, rt: G.rt, splitX, tunnelEnd: splitX + tunnelLen,
                announced: false, resolved: false, chosen: -1, isCorrect: null, spikes: [] };
   makeTunnelSpikes(ev);
   w.events.push(ev);
@@ -925,11 +1009,11 @@ function makeTunnelSpikes(ev) {
   ev.tier = N > 0 ? Math.floor((qn - 1) / N) : 0;
   ev.spiky = ev.tier >= 1;
   const tier = ev.tier, surf = !!MODE.surface, ps = Math.max(1, SPD * 0.75);
-  const tunH = ROD_T - TUN_TOP, sh = tunH * MODE.spikeH;
+  const tunH = ev.bands[0][1] - ev.bands[0][0], sh = tunH * MODE.spikeH * (ev.n === 3 ? 0.85 : 1);
   const end = ev.tunnelEnd - 170;
-  const ceilY = t => t === 0 ? TUN_TOP : ROD_B, floorY = t => t === 0 ? ROD_T : TUN_BOT;
+  const ceilY = t => ev.bands[t][0], floorY = t => ev.bands[t][1];
   const mk = (t, x, side, h, base) => ({ t, x, y0: side === 0 ? ceilY(t) : floorY(t), dir: side === 0 ? 1 : -1, h, g: base ? 1 : 0, base });
-  for (let t = 0; t < 2; t++) {
+  for (let t = 0; t < ev.n; t++) {
     const baseXs = [];
     if (ev.spiky) {        // light spikes that are always there in BOTH tunnels
       const hb = sh * Math.min(0.85, 0.55 + 0.1 * (tier - 1));
@@ -978,7 +1062,7 @@ function corr(x) {
 }
 function rodHalf(ev, x) {
   if (x < ev.splitX || x > ev.tunnelEnd) return -1;
-  return (RT / 2) * Math.min(1, (x - ev.splitX) / 120, (ev.tunnelEnd - x) / 120);
+  return (ev.rt / 2) * Math.min(1, (x - ev.splitX) / 120, (ev.tunnelEnd - x) / 120);
 }
 
 /* =====================================================================
@@ -1005,7 +1089,12 @@ function shapePath(c, id) {
   }
   c.closePath();
 }
+function drawCustomImg(c, x, y, rot, flipY, size) {
+  c.save(); c.translate(x, y); c.rotate(rot); c.scale(1, flipY); c.imageSmoothingEnabled = !CST.pixel;
+  c.drawImage(customImg, -size / 2, -size / 2, size, size); c.restore();
+}
 function drawIcon(c, x, y, angle, shapeId, fill, outline, sc) {
+  if (shapeId === 'custom' && customImg) { drawCustomImg(c, x, y, angle, 1, 40 * sc); return; }
   c.save(); c.translate(x, y); c.rotate(angle); c.scale(sc, sc);
   shapePath(c, shapeId);
   c.fillStyle = fill; c.fill(); c.lineWidth = 3; c.strokeStyle = outline; c.lineJoin = 'round'; c.stroke();
@@ -1094,7 +1183,7 @@ function drawParticleList(c, arr) {
    ===================================================================== */
 function startGame(set) {
   ensureAudio();
-  MODE = MODES[selMode]; SPEEDCFG = SPEEDS[selSpeed]; SPD = SPEEDCFG.mult; RW = MODE.hitR;
+  MODE = resolveMode(selMode, selSize); SPEEDCFG = SPEEDS[selSpeed]; SPD = SPEEDCFG.mult; RW = MODE.hitR;
   curSet = set;
   pool = buildPool(set);
   if (!pool.length) { alert('This set has no valid questions yet. Add some in questions.js'); return; }
@@ -1108,7 +1197,7 @@ function startGame(set) {
   sfx.start();
   startRun();
 }
-function bestKey() { return 'wq_best_' + curSet.id + '_' + selMode + '_' + SPEEDCFG.id + (S.terrain === 4 ? '' : '_t' + S.terrain); }
+function bestKey() { const mk = selSize === 'mini' ? (selMode === 'wave' ? 'mini' : selMode + 'M') : selMode; return 'wq_best_' + curSet.id + '_' + mk + '_' + SPEEDCFG.id + (S.terrain === 4 ? '' : '_t' + S.terrain); }
 
 function startRun() {
   if (w) w.events.forEach(ev => { if (!ev.announced) deck.push(ev.q); });
@@ -1166,7 +1255,7 @@ function gatherSolids(x, R) {
   for (const ev of w.events) {
     if (x + R < ev.splitX || x - R > ev.tunnelEnd) continue;
     const h = Math.max(rodHalf(ev, x - R), rodHalf(ev, x), rodHalf(ev, x + R));
-    if (h > 0) solids.push([MID - h, MID + h]);
+    if (h > 0) for (const ry of ev.rods) solids.push([ry - h, ry + h]);
   }
 }
 function surfaces(y) {     // nearest floor / ceiling relative to the ball's current height
@@ -1197,6 +1286,14 @@ function stepSurface(d, sub) {
     p.buf = 0;
     if (MODE.id === 'spider') {            // instant teleport to the opposite surface
       const nd = -p.dir, ty = nd > 0 ? fl0 - RW : ce0 + RW;
+      { // the teleport is a very fast dash: any spike in the way kills the spider on the spot
+        const y0 = p.y, n = Math.max(1, Math.ceil(Math.abs(ty - y0) / 5));
+        for (let i = 1; i <= n; i++) {
+          p.y = y0 + (ty - y0) * i / n;
+          if (spikeAny()) { trail.push({ x: p.x, y: y0 }, { x: p.x, y: p.y }); return false; }
+        }
+        p.y = y0;
+      }
       p.tele = { x: p.x, y0: p.y, y1: ty, t: 0 };
       trail.push({ x: p.x, y: p.y }, { x: p.x, y: ty });
       p.y = ty; p.dir = nd; p.u = 0; p.grounded = true;
@@ -1217,6 +1314,12 @@ function stepPlay(dt) {
   const n = Math.max(1, Math.ceil(tot / 5)), d = tot / n;
   if (MODE.surface) {
     if (taps > 0) { taps = 0; p.buf = profileAt(p.x).tapBuffer || 0.14; }
+  } else if (MODE.ufo) {
+    if (taps > 0) { taps = 0; p.u = -MODE.jump; sfx.click && sfx.click(); }
+  } else if (MODE.swing && MODE.hold) {
+    taps = 0;
+    hold = botHold !== null ? botHold : (ptrIds.size > 0 || keyDown);
+    p.dir = hold ? -1 : 1;
   } else if (MODE.swing) {
     while (taps > 0) { taps--; p.dir = -p.dir; }
   } else {
@@ -1230,8 +1333,9 @@ function stepPlay(dt) {
       if (!stepSurface(d, dt / n)) { if (ADM.god) adminRescue(); else { die(); return; } }
     } else {
       p.x += d;
-      if (MODE.swing) {
-        p.u = clamp(p.u + p.dir * MODE.K * d, -MODE.umax, MODE.umax);
+      if (MODE.swing || MODE.ufo) {
+        if (MODE.ufo) p.u = Math.min(MODE.ucap, p.u + MODE.G * d);
+        else p.u = clamp(p.u + p.dir * (p.dir > 0 && MODE.Kdown ? MODE.Kdown : MODE.K) * d, -MODE.umax, MODE.umax);
         p.y += p.u * d;
         if (p.x - trail[trail.length - 1].x >= 9) trail.push({ x: p.x, y: p.y });
       } else p.y += p.dir * MODE.slope * d;
@@ -1244,7 +1348,7 @@ function stepPlay(dt) {
   ensureWorld();
   while (trail.length > 2 && trail[1].x < p.x - 1100) trail.shift();
   let a = null;
-  for (const ev of w.events) { if (p.x >= ev.announceX && p.x <= ev.tunnelEnd + 260) { a = ev; break; } }
+  for (const ev of w.events) { if (p.x >= ev.showX && p.x <= ev.tunnelEnd + 260) { a = ev; break; } }
   if (a !== activeEv) {
     activeEv = a; setBanner(a);
     if (a && !a.announced) { a.announced = true; sfx.announce(); }
@@ -1258,7 +1362,7 @@ function resolveChoice() {
   for (const ev of w.events) {
     if (ev.resolved || p.x < ev.splitX + 130) continue;
     ev.resolved = true;
-    ev.chosen = p.y < MID ? 0 : 1;
+    ev.chosen = 0; for (const ry of ev.rods) if (p.y > ry) ev.chosen++;
     ev.isCorrect = ev.chosen === ev.correctIdx;
     stats.answered++;
     if (ev.isCorrect) {
@@ -1300,11 +1404,19 @@ function spikeHit(s) {
   const half = SPIKE_HW * (1 - clamp(depth / hh, 0, 1));
   return dx < half + RW * 0.6;
 }
+function spikeAny() {              // is the player touching any spike right now?
+  for (const ev of w.events) {
+    if (p.x < ev.splitX - 20 || p.x > ev.tunnelEnd + 20) continue;
+    for (const s of ev.spikes) if (spikeHit(s)) return true;
+  }
+  for (const s of w.haz) { if (Math.abs(s.x - p.x) > 100) continue; if (spikeHit(s)) return true; }
+  return false;
+}
 function hit() {
   if (!MODE.surface) { corr(p.x); if (p.y - RW < _top || p.y + RW > _bot) return true; }
   for (const ev of w.events) {
     if (p.x < ev.splitX - 20 || p.x > ev.tunnelEnd + 20) continue;
-    if (!MODE.surface) { const h = rodHalf(ev, p.x); if (h > 0 && Math.abs(p.y - MID) < h + RW) return true; }
+    if (!MODE.surface) { const h = rodHalf(ev, p.x); if (h > 0) for (const ry of ev.rods) if (Math.abs(p.y - ry) < h + RW) return true; }
     for (const s of ev.spikes) if (spikeHit(s)) return true;
   }
   for (const s of w.haz) { if (Math.abs(s.x - p.x) > 100) continue; if (spikeHit(s)) return true; }
@@ -1426,32 +1538,35 @@ function drawWorld(camX) {
 
   for (const ev of w.events) {
     if (ev.tunnelEnd < x0 || ev.splitX - 900 > x1) continue;
-    for (let t = 0; t < 2; t++) {
+    for (let t = 0; t < ev.n; t++) {
       let col = 'rgba(255,255,255,0.045)';
       if (ev.resolved) col = t === ev.correctIdx ? 'rgba(77,255,145,0.13)' : 'rgba(255,77,109,0.13)';
       ctx.fillStyle = col;
-      const y0 = t === 0 ? TUN_TOP : ROD_B, y1 = t === 0 ? ROD_T : TUN_BOT;
+      const y0 = ev.bands[t][0], y1 = ev.bands[t][1];
       ctx.fillRect(ev.splitX + 60, y0, ev.tunnelEnd - ev.splitX - 120, y1 - y0);
     }
     ctx.fillStyle = wallFill;
     ctx.beginPath();
-    ctx.moveTo(ev.splitX, MID); ctx.lineTo(ev.splitX + 120, ROD_T); ctx.lineTo(ev.tunnelEnd - 120, ROD_T);
-    ctx.lineTo(ev.tunnelEnd, MID); ctx.lineTo(ev.tunnelEnd - 120, ROD_B); ctx.lineTo(ev.splitX + 120, ROD_B); ctx.closePath();
+    for (const ry of ev.rods) {
+      const rh = ev.rt / 2;
+      ctx.moveTo(ev.splitX, ry); ctx.lineTo(ev.splitX + 120, ry - rh); ctx.lineTo(ev.tunnelEnd - 120, ry - rh);
+      ctx.lineTo(ev.tunnelEnd, ry); ctx.lineTo(ev.tunnelEnd - 120, ry + rh); ctx.lineTo(ev.splitX + 120, ry + rh); ctx.closePath();
+    }
     ctx.fill();
     ctx.lineJoin = 'round'; ctx.strokeStyle = edge;
     ctx.globalAlpha = 0.28; ctx.lineWidth = 11; ctx.stroke();
     ctx.globalAlpha = 1; ctx.lineWidth = 3.5; ctx.stroke();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    for (let t = 0; t < 2; t++) {
-      const cy = t === 0 ? (TUN_TOP + ROD_T) / 2 : (ROD_B + TUN_BOT) / 2;
+    for (let t = 0; t < ev.n; t++) {
+      const cy = (ev.bands[t][0] + ev.bands[t][1]) / 2;
       let txt = ev.opts[t], color = '#ffffff';
       if (ev.resolved) { const ok = t === ev.correctIdx; color = ok ? '#7dffb0' : '#ff8a9b'; txt = (ok ? '✔ ' : '✘ ') + txt; }
       ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = 8;
       ctx.globalAlpha = 0.6; ctx.fillStyle = color;
-      fitText(txt, 520 * bt, 38 * bt);
+      fitText(txt, 520 * bt, (ev.n === 3 ? 30 : 38) * bt);
       ctx.fillText(txt, ev.splitX - 300, cy);
       ctx.globalAlpha = 1;
-      fitText(txt, 820 * bt, 44 * bt);
+      fitText(txt, 820 * bt, (ev.n === 3 ? 34 : 44) * bt);
       ctx.fillText(txt, ev.splitX + 570, cy);
       ctx.shadowBlur = 0;
     }
@@ -1475,7 +1590,7 @@ function drawWorld(camX) {
   }
 }
 
-function iconAngle() { return MODE.swing ? Math.atan(p.u) : p.dir * Math.atan(MODE.slope); }
+function iconAngle() { return MODE.ufo ? Math.atan(p.u) * 0.5 : MODE.swing ? Math.atan(p.u) : p.dir * Math.atan(MODE.slope); }
 function drawBall(c, x, y, rot, fill, outline) {
   const r = RW + 3;
   c.save(); c.translate(x, y); c.rotate(rot);
@@ -1503,7 +1618,10 @@ function drawTrailAndWave() {
   }
   if (state === 'dead') return;
   const fill = iconFill(eq('iconColor'));
-  if (MODE.id === 'ball') drawBall(ctx, p.x, p.y, p.rot, fill, o.base);
+  const cust = eq('iconShape').id === 'custom' && customImg;
+  if (cust && MODE.id === 'ball') drawCustomImg(ctx, p.x, p.y, p.rot, 1, (RW + 3) * 2.2);
+  else if (cust && MODE.id === 'spider') drawCustomImg(ctx, p.x, p.y, 0, p.dir, (RW + 3) * 2.4);
+  else if (MODE.id === 'ball') drawBall(ctx, p.x, p.y, p.rot, fill, o.base);
   else if (MODE.id === 'spider') drawSpider(ctx, p.x, p.y, p.dir, p.x, fill, o.base);
   else drawIcon(ctx, p.x, p.y, iconAngle(), eq('iconShape').id, fill, o.base, MODE.iconScale);
   if (S.hitbox) { ctx.strokeStyle = '#00ff66'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, RW, 0, 6.283); ctx.stroke(); }
@@ -1623,11 +1741,11 @@ function renderShop() {
     const b = document.createElement('button');
     const own = isOwned(shopTab, it), on = cur.id === it.id;
     b.className = 'item' + (on ? ' eq' : '');
-    b.appendChild(tileVisual(shopTab, it));
+    b.appendChild(tileVisual(shopTab, withCustom(shopTab, it)));
     const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = it.name;
     const st = document.createElement('div'); st.className = 'st';
-    if (on) { st.textContent = '✔ Equipped'; st.classList.add('on'); }
-    else if (own) { st.textContent = 'Owned • Equip'; st.classList.add('own'); }
+    if (on) { st.textContent = it.custom ? '✔ Equipped • Edit' : '✔ Equipped'; st.classList.add('on'); }
+    else if (own) { st.textContent = it.custom ? 'Owned • Equip & edit' : 'Owned • Equip'; st.classList.add('own'); }
     else { st.textContent = '🪙 ' + it.price; st.classList.add(coins >= it.price ? 'price' : 'cant'); }
     b.append(nm, st);
     b.addEventListener('click', () => tileClick(shopTab, it));
@@ -1642,10 +1760,11 @@ function equipItem(cat, id) {
 function tileClick(cat, it) {
   ensureAudio();
   const msg = $('shopMsg');
-  if (isOwned(cat, it)) { equipItem(cat, it.id); sfx.click(); msg.textContent = ''; }
+  if (isOwned(cat, it)) { equipItem(cat, it.id); sfx.click(); msg.textContent = ''; if (it.custom) { renderShop(); openCustEdit(cat); return; } }
   else if (coins >= it.price) {
     coins -= it.price; owned.add(cat + ':' + it.id); equipItem(cat, it.id); sfx.buy();
     msg.textContent = 'Bought ' + it.name + '!';
+    if (it.custom) { renderShop(); openCustEdit(cat); return; }
   } else {
     sfx.wrong(); msg.textContent = 'Not enough coins — answer questions correctly to earn more! (need ' + (it.price - coins) + ' more)';
   }
@@ -1667,10 +1786,19 @@ function buildMenu() {
   MODE_ORDER.forEach(id => {
     const m = MODES[id], b = document.createElement('button');
     b.className = 'opt' + (id === selMode ? ' sel' : ''); b.textContent = m.icon + ' ' + m.name;
-    b.addEventListener('click', () => { selMode = id; store('wq_mode', id); sfx.click(); buildMenu(); });
+    b.addEventListener('click', () => { selMode = id; store('wq_mode', id); if (!MODES[id].mini) selSize = 'normal'; sfx.click(); buildMenu(); });
     mr.appendChild(b);
   });
-  $('modeDesc').textContent = MODES[selMode].desc;
+  const sz = $('sizeRow'); sz.innerHTML = '';
+  const hasMini = !!MODES[selMode].mini;
+  if (!hasMini) selSize = 'normal';
+  [['normal', 'Normal'], ['mini', 'Mini']].forEach(([id, label]) => {
+    const b = document.createElement('button'); b.className = 'opt' + (id === selSize ? ' sel' : ''); b.textContent = label;
+    if (id === 'mini' && !hasMini) b.disabled = true;
+    b.addEventListener('click', () => { selSize = id; store('wq_size', id); sfx.click(); buildMenu(); });
+    sz.appendChild(b);
+  });
+  $('modeDesc').textContent = selSize === 'mini' && MODES[selMode].mini ? MODES[selMode].mini.desc : MODES[selMode].desc;
   const sr = $('speedRow'); sr.innerHTML = '';
   SPEEDS.forEach((s, i) => {
     const b = document.createElement('button');
@@ -1691,7 +1819,7 @@ function buildMenu() {
     const tx = document.createElement('div');
     const nm = document.createElement('div'); nm.className = 'set-name'; nm.textContent = set.name;
     const mt = document.createElement('div'); mt.className = 'set-meta';
-    mt.textContent = n + ' questions' + (set.mixAll ? ' • all subjects' : '');
+    mt.textContent = n + ' questions' + (set.mixAll ? ' • all subjects' : '') + (set.custom ? ' • yours' : '');
     tx.append(nm, mt); b.append(ic, tx);
     b.addEventListener('click', () => startGame(set));
     grid.appendChild(b);
@@ -1987,7 +2115,7 @@ function edDraw() {
   g.lineWidth = 3 / ED_SC; g.lineCap = 'round';
   for (const arr of [ed.t, ed.b]) for (let i = 0; i < n - 1; i++) {
     const sl = Math.abs(arr[i + 1] - arr[i]) / ED_STEP;
-    g.strokeStyle = sl > MODES.mini.maxSlope ? '#ff4d6d' : sl > MODES.wave.maxSlope ? '#ffa94d' : '#8a7dff';
+    g.strokeStyle = sl > MODES.wave.mini.maxSlope ? '#ff4d6d' : sl > MODES.wave.maxSlope ? '#ffa94d' : '#8a7dff';
     g.beginPath(); g.moveTo(i * ED_STEP, arr[i]); g.lineTo((i + 1) * ED_STEP, arr[i + 1]); g.stroke();
   }
   ed.it.forEach((q, idx) => {
@@ -2014,7 +2142,7 @@ function edDraw() {
   });
   let mx = 0;
   for (const arr of [ed.t, ed.b]) for (let i = 0; i < n - 1; i++) mx = Math.max(mx, Math.abs(arr[i + 1] - arr[i]) / ED_STEP);
-  const flat = MODE_ORDER.filter(id => mx > MODES[id].maxSlope + 0.001).map(id => MODES[id].name);
+  const flat = []; MODE_ORDER.forEach(id => { const b = MODES[id]; if (mx > b.maxSlope + 0.001) flat.push(b.name); if (b.mini && b.mini.maxSlope && mx > b.mini.maxSlope + 0.001) flat.push(b.name + ' (Mini)'); });
   $('edStatus').textContent = 'Steepest wall slope: ' + mx.toFixed(2) + (flat.length ? ' — will be softened automatically in: ' + flat.join(', ') + '.' : ' — fine for every mode.')
     + '  Orange = too steep for Wave, red = too steep for Mini Wave. ' + ed.it.length + ' obstacle' + (ed.it.length === 1 ? '' : 's') + '.';
   $('edCode').value = encodeSection(ed);
@@ -2138,7 +2266,7 @@ $('edBack').addEventListener('click', () => { ed = null; openTerrain(); });
 $('edTest').addEventListener('click', () => { ensureAudio(); startTest(ed); });
 
 function startTest(sec) {
-  MODE = MODES[selMode]; SPEEDCFG = SPEEDS[selSpeed]; SPD = SPEEDCFG.mult; RW = MODE.hitR;
+  MODE = resolveMode(selMode, selSize); SPEEDCFG = SPEEDS[selSpeed]; SPD = SPEEDCFG.mult; RW = MODE.hitR;
   curSet = { id: 'test', name: 'Playtest', color: '#34e0ff' };
   pool = []; deck = []; lastQ = null;
   stats = { answered: 0, correct: 0, streak: 0, bestStreak: 0, missed: [], bestScore: 0, attempts: 0, coins: 0 };
@@ -2156,6 +2284,252 @@ window.addEventListener('keydown', e => {
   if ((e.code === 'Delete' || e.code === 'Backspace') && edSel && document.activeElement.tagName !== 'TEXTAREA') { ed.it.splice(ed.it.indexOf(edSel), 1); edSel = null; edDraw(); e.preventDefault(); }
 });
 
+
+
+/* =====================================================================
+   CUSTOM COLOUR / ICON EDITOR  (bought in the shop)
+   ===================================================================== */
+const mkEl = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const CE_SWATCHES = ['#ffffff', '#ff4d6d', '#ff9f5a', '#ffd166', '#b4ff5a', '#4dff91', '#34e0ff', '#5b8cff', '#b46bff', '#ff6bd6', '#1a1a24', '#8a8f9c'];
+let ce = null;
+function openCustEdit(cat) {
+  const owner = cat === 'iconShape' ? 'iconShape' : cat;
+  ce = { cat: owner, color: null, tab: 'upload', grid: null, url: null, pixel: false, erase: false, pcol: '#ffffff' };
+  const body = $('ceBody'); body.innerHTML = '';
+  hideAll(); $('custEdit').classList.add('show');
+  if (cat === 'iconShape') buildIconEditor(body); else buildColorEditor(body, cat);
+}
+function closeCustEdit(save) {
+  if (save && ce) {
+    if (ce.cat === 'iconShape') {
+      if (ce.url) { CST.icon = ce.url; CST.pixel = ce.pixel; if (ce.grid) CST.grid = ce.grid; else delete CST.grid; loadCustomImg(); }
+    } else if (ce.color) {
+      CST[ce.cat === 'iconColor' ? 'iconColor' : ce.cat === 'trailColor' ? 'trailColor' : 'levelColor'] = ce.color;
+    }
+    saveCST(); sfx.buy();
+  }
+  ce = null; hideAll(); $('shop').classList.add('show'); renderShop();
+}
+function buildColorEditor(body, cat) {
+  const key = cat === 'iconColor' ? 'iconColor' : cat === 'trailColor' ? 'trailColor' : 'levelColor';
+  const def = cat === 'iconColor' ? '#ff9f5a' : cat === 'trailColor' ? '#34e0ff' : '#3b6bff';
+  ce.color = okHex(CST[key]) ? CST[key] : def;
+  $('ceTitle').textContent = cat === 'iconColor' ? '🎨 Custom icon colour' : cat === 'trailColor' ? '🌈 Custom trail colour' : '🏔️ Custom level colour';
+  const cv = document.createElement('canvas'); cv.width = 440; cv.height = 130; cv.style.width = '100%';
+  const row = mkEl('div', 'cq-row'); row.style.justifyContent = 'center';
+  const inp = document.createElement('input'); inp.type = 'color'; inp.value = ce.color;
+  const hex = mkEl('input', 'cq-in'); hex.style.width = '110px'; hex.maxLength = 7; hex.value = ce.color;
+  row.append(inp, hex);
+  const sw = mkEl('div', 'ce-sw');
+  const paint = () => {
+    const g = cv.getContext('2d'); g.clearRect(0, 0, 440, 130);
+    if (cat === 'level') {
+      const [h, sa] = hexToHS(ce.color);
+      const gr = g.createLinearGradient(0, 0, 0, 130); gr.addColorStop(0, `hsl(${h},${55 * sa}%,16%)`); gr.addColorStop(1, `hsl(${(h + 40) % 360},${65 * sa}%,7%)`);
+      g.fillStyle = gr; g.fillRect(0, 0, 440, 130);
+      g.fillStyle = `hsl(${(h + 10) % 360},${50 * sa}%,30%)`; g.fillRect(0, 0, 440, 22); g.fillRect(0, 108, 440, 22);
+      g.strokeStyle = `hsl(${(h + 25) % 360},${100 * sa}%,62%)`; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 22); g.lineTo(440, 22); g.moveTo(0, 108); g.lineTo(440, 108); g.stroke();
+    } else {
+      const pts = [{ x: 10, y: 90 }, { x: 60, y: 40 }, { x: 110, y: 90 }, { x: 160, y: 40 }, { x: 210, y: 90 }, { x: 260, y: 40 }];
+      const trailCol = cat === 'trailColor' ? ce.color : trailOpts({ subject: '#34e0ff' }).base;
+      drawTrail(g, pts, 400, { style: eq('trailStyle').id === 'rainbow' ? 'solid' : eq('trailStyle').id, color: () => trailCol }, 1);
+      const fill = cat === 'iconColor' ? ce.color : iconFill(eq('iconColor'));
+      drawIcon(g, 270, 40, -Math.PI / 4, eq('iconShape').id, fill, trailCol, 1.6);
+    }
+  };
+  const setCol = c => { ce.color = c.toLowerCase(); inp.value = ce.color; hex.value = ce.color; paint(); };
+  inp.addEventListener('input', () => setCol(inp.value));
+  hex.addEventListener('input', () => { if (okHex(hex.value)) { ce.color = hex.value.toLowerCase(); inp.value = ce.color; paint(); } });
+  CE_SWATCHES.forEach(c => { const b = mkEl('button'); b.style.background = c; b.addEventListener('click', () => setCol(c)); sw.appendChild(b); });
+  body.append(cv, row, sw, mkEl('div', 'sub', 'Pick any colour. Your choice is saved and stays equipped.'));
+  paint();
+}
+function buildIconEditor(body) {
+  $('ceTitle').textContent = '🖼️ Custom icon';
+  const px = 16, cell = 20;
+  ce.url = CST.icon && customImg ? CST.icon : null; ce.pixel = !!CST.pixel;
+  ce.grid = Array.isArray(CST.grid) && CST.grid.length === px * px ? CST.grid.slice() : new Array(px * px).fill(null);
+  const tabs = mkEl('div', 'seg'); tabs.style.marginBottom = '8px';
+  const prev = document.createElement('canvas'); prev.width = 200; prev.height = 90; prev.style.margin = '6px auto'; prev.style.display = 'block';
+  const area = mkEl('div'); const msg = mkEl('div', 'cq-msg');
+  const drawPrev = () => {
+    const g = prev.getContext('2d'); g.clearRect(0, 0, 200, 90);
+    if (!ce.url) { g.fillStyle = 'rgba(255,255,255,.5)'; g.font = '14px sans-serif'; g.textAlign = 'center'; g.fillText('No icon yet — upload or draw one', 100, 48); return; }
+    const im = new Image(); im.onload = () => {
+      g.clearRect(0, 0, 200, 90); g.imageSmoothingEnabled = !ce.pixel;
+      g.drawImage(im, 20, 20, 50, 50);
+      g.save(); g.translate(130, 45); g.rotate(-Math.PI / 4); g.drawImage(im, -20, -20, 40, 40); g.restore();
+    }; im.src = ce.url;
+  };
+  const renderTab = () => {
+    tabs.innerHTML = ''; area.innerHTML = '';
+    [['upload', '📁 Upload image'], ['draw', '✏️ Draw pixels']].forEach(([id, label]) => {
+      const b = mkEl('button', 'opt' + (ce.tab === id ? ' sel' : ''), label); b.addEventListener('click', () => { ce.tab = id; renderTab(); }); tabs.appendChild(b);
+    });
+    if (ce.tab === 'upload') {
+      const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.className = 'cq-in';
+      f.addEventListener('change', () => {
+        const file = f.files && f.files[0]; if (!file) return;
+        if (file.size > 4e6) { msg.textContent = 'That file is too big (max 4 MB).'; return; }
+        const url = URL.createObjectURL(file), im = new Image();
+        im.onload = () => {
+          const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d');
+          const sc = Math.min(64 / im.width, 64 / im.height), ww = im.width * sc, hh = im.height * sc;
+          g.drawImage(im, (64 - ww) / 2, (64 - hh) / 2, ww, hh); URL.revokeObjectURL(url);
+          ce.url = cv.toDataURL('image/png'); ce.pixel = false; ce.grid = null; msg.textContent = 'Looks good? Press Save. (The icon points RIGHT when you play, so draw/upload it facing right.)'; drawPrev();
+        };
+        im.onerror = () => { msg.textContent = 'Could not read that image.'; URL.revokeObjectURL(url); };
+        im.src = url;
+      });
+      area.append(f, mkEl('div', 'sub', 'Any PNG / JPG / GIF / WEBP. It is shrunk to 64×64 and stays on this device.'));
+    } else {
+      const cv = document.createElement('canvas'); cv.width = px * cell; cv.height = px * cell; cv.style.touchAction = 'none'; cv.style.cursor = 'crosshair'; cv.style.imageRendering = 'pixelated';
+      const g = cv.getContext('2d');
+      const drawGrid = () => {
+        g.clearRect(0, 0, cv.width, cv.height);
+        for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) {
+          g.fillStyle = (x + y) % 2 ? '#1d1a40' : '#171435'; g.fillRect(x * cell, y * cell, cell, cell);
+          const c = ce.grid[y * px + x]; if (c) { g.fillStyle = c; g.fillRect(x * cell, y * cell, cell, cell); }
+        }
+      };
+      const commit = () => {
+        const o = document.createElement('canvas'); o.width = o.height = px; const og = o.getContext('2d');
+        ce.grid.forEach((c, i) => { if (c) { og.fillStyle = c; og.fillRect(i % px, Math.floor(i / px), 1, 1); } });
+        ce.url = ce.grid.some(Boolean) ? o.toDataURL('image/png') : null; ce.pixel = true; drawPrev();
+      };
+      let down = false;
+      const paintAt = e => {
+        const r = cv.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * px), y = Math.floor((e.clientY - r.top) / r.height * px);
+        if (x < 0 || y < 0 || x >= px || y >= px) return;
+        ce.grid[y * px + x] = ce.erase ? null : ce.pcol; drawGrid(); commit();
+      };
+      cv.addEventListener('pointerdown', e => { down = true; cv.setPointerCapture(e.pointerId); paintAt(e); });
+      cv.addEventListener('pointermove', e => { if (down) paintAt(e); });
+      cv.addEventListener('pointerup', () => { down = false; });
+      cv.addEventListener('pointercancel', () => { down = false; });
+      const tools = mkEl('div', 'cq-row'); tools.style.justifyContent = 'center'; tools.style.marginTop = '8px';
+      const col = document.createElement('input'); col.type = 'color'; col.value = ce.pcol; col.addEventListener('input', () => { ce.pcol = col.value; ce.erase = false; er.classList.remove('sel'); });
+      const er = mkEl('button', 'opt' + (ce.erase ? ' sel' : ''), '🧽 Eraser'); er.addEventListener('click', () => { ce.erase = !ce.erase; er.classList.toggle('sel', ce.erase); });
+      const clr = mkEl('button', 'opt', 'Clear'); clr.addEventListener('click', () => { ce.grid.fill(null); drawGrid(); commit(); });
+      tools.append(col, er, clr);
+      const sw = mkEl('div', 'ce-sw'); CE_SWATCHES.forEach(c => { const b = mkEl('button'); b.style.background = c; b.addEventListener('click', () => { ce.pcol = c; col.value = c; ce.erase = false; er.classList.remove('sel'); }); sw.appendChild(b); });
+      area.append(cv, tools, sw, mkEl('div', 'sub', 'Draw a 16×16 icon facing RIGHT. Click or drag to paint.'));
+      drawGrid();
+    }
+  };
+  const rm = mkEl('button', 'opt', 'Remove my icon'); rm.style.marginTop = '8px';
+  rm.addEventListener('click', () => { delete CST.icon; delete CST.grid; delete CST.pixel; customImg = null; saveCST(); ce.url = null; ce.grid = new Array(px * px).fill(null); msg.textContent = 'Removed.'; renderTab(); drawPrev(); });
+  body.append(tabs, area, prev, msg, rm);
+  renderTab(); drawPrev();
+}
+$('ceSave').addEventListener('click', () => closeCustEdit(true));
+$('ceClose').addEventListener('click', () => closeCustEdit(false));
+
+/* =====================================================================
+   MY QUESTIONS  (your own practice sets, saved on this device)
+   ===================================================================== */
+let CUSTOM_SETS = []; try { const a = JSON.parse(load('wq_custom_sets', '[]')); if (Array.isArray(a)) CUSTOM_SETS = a; } catch (e) {}
+function cleanSets() {
+  CUSTOM_SETS = CUSTOM_SETS.filter(x => x && typeof x.id === 'string' && Array.isArray(x.questions)).map(x => ({
+    id: x.id, name: String(x.name || 'My set').slice(0, 40), icon: '📝', color: x.color || '#7cf7ff', custom: true,
+    questions: x.questions.filter(r => Array.isArray(r) && r.length >= 3 && r.every(v => typeof v === 'string')).slice(0, 1000) }));
+}
+cleanSets();
+function saveCustomSets() { store('wq_custom_sets', JSON.stringify(CUSTOM_SETS.map(({ id, name, color, questions }) => ({ id, name, color, questions })))); }
+const CQ_COLORS = ['#7cf7ff', '#ff9be8', '#b4ff5a', '#ffd166', '#ff9f5a', '#b99bff'];
+let cqSel = null, cqEdit = -1, cqMsg = '', cqArm = false;
+function parseQLine(line) {
+  const parts = line.split(/\s*\|\s*|\t/).map(x => x.trim()).filter(Boolean);
+  if (parts.length < 3) return null;
+  const clip = v => v.slice(0, 120);
+  const [q, a, ...w] = parts.map(clip);
+  const wrong = w.filter(x => x !== a).slice(0, 5);
+  return q && a && wrong.length ? [q, a, ...wrong] : null;
+}
+function renderCustQ() {
+  const body = $('cqBody'); body.innerHTML = '';
+  let set = CUSTOM_SETS.find(x => x.id === cqSel);
+  if (!set && CUSTOM_SETS.length) { set = CUSTOM_SETS[0]; cqSel = set.id; }
+  // sets
+  const b1 = mkEl('div', 'cq-box'); b1.appendChild(mkEl('h3', null, 'YOUR SETS'));
+  const row = mkEl('div', 'seg'); row.style.justifyContent = 'flex-start';
+  CUSTOM_SETS.forEach(x => { const b = mkEl('button', 'opt' + (set && x.id === set.id ? ' sel' : ''), '📝 ' + x.name + ' (' + x.questions.length + ')'); b.addEventListener('click', () => { cqSel = x.id; cqEdit = -1; cqMsg = ''; renderCustQ(); }); row.appendChild(b); });
+  if (!CUSTOM_SETS.length) row.appendChild(mkEl('div', 'sub', 'No sets yet — make one below.'));
+  const nr = mkEl('div', 'cq-row'); nr.style.marginTop = '8px';
+  const ni = mkEl('input', 'cq-in'); ni.placeholder = 'New set name (e.g. Biology test)'; ni.maxLength = 40; ni.style.flex = '1';
+  const nb = mkEl('button', 'btn', '＋ Create set'); nb.style.padding = '8px 16px'; nb.style.fontSize = '15px';
+  const create = () => {
+    const nm = ni.value.trim(); if (!nm) { cqMsg = 'Type a name for the set first.'; renderCustQ(); return; }
+    if (CUSTOM_SETS.length >= 30) { cqMsg = 'That is the maximum number of sets (30).'; renderCustQ(); return; }
+    const s2 = { id: 'c_' + Date.now().toString(36) + Math.floor(Math.random() * 1000), name: nm, icon: '📝', color: CQ_COLORS[CUSTOM_SETS.length % CQ_COLORS.length], custom: true, questions: [] };
+    CUSTOM_SETS.push(s2); cqSel = s2.id; cqEdit = -1; cqMsg = 'Created "' + nm + '". Add some questions!'; saveCustomSets(); renderCustQ();
+  };
+  nb.addEventListener('click', create); ni.addEventListener('keydown', e => { if (e.key === 'Enter') create(); });
+  nr.append(ni, nb); b1.append(row, nr); body.appendChild(b1);
+  if (set) {
+    // name + delete
+    const b2 = mkEl('div', 'cq-box'); b2.appendChild(mkEl('h3', null, 'SET: ' + set.name.toUpperCase()));
+    const r2 = mkEl('div', 'cq-row');
+    const rn = mkEl('input', 'cq-in'); rn.value = set.name; rn.maxLength = 40; rn.style.flex = '1';
+    rn.addEventListener('change', () => { const v = rn.value.trim(); if (v) { set.name = v; saveCustomSets(); renderCustQ(); } });
+    const del = mkEl('button', 'cq-x', cqArm ? 'Sure? Click again' : '🗑 Delete set');
+    del.addEventListener('click', () => {
+      if (!cqArm) { cqArm = true; renderCustQ(); setTimeout(() => { if (cqArm) { cqArm = false; if (state === 'custq') renderCustQ(); } }, 4000); return; }
+      cqArm = false; CUSTOM_SETS = CUSTOM_SETS.filter(x => x !== set); cqSel = null; cqEdit = -1; cqMsg = 'Set deleted.'; saveCustomSets(); renderCustQ();
+    });
+    const play = mkEl('button', 'cq-x', '▶ Practice'); play.addEventListener('click', () => { if (!set.questions.length) { cqMsg = 'Add at least one question first.'; renderCustQ(); return; } closeCustQ(); startGame(set); });
+    r2.append(rn, play, del); b2.appendChild(r2); body.appendChild(b2);
+    // add / edit form
+    const b3 = mkEl('div', 'cq-box'); b3.appendChild(mkEl('h3', null, cqEdit >= 0 ? 'EDIT QUESTION' : 'ADD A QUESTION'));
+    const cur = cqEdit >= 0 ? set.questions[cqEdit] : null;
+    const f = [['Question', 'e.g. What is the powerhouse of the cell?', cur ? cur[0] : ''], ['Correct answer', 'Mitochondria', cur ? cur[1] : ''],
+               ['Wrong answer 1 (needed)', 'Nucleus', cur ? cur[2] || '' : ''], ['Wrong answer 2 (optional, needed for 3-path questions)', 'Ribosome', cur ? cur[3] || '' : ''], ['Wrong answer 3 (optional)', 'Golgi body', cur ? cur[4] || '' : '']];
+    const ins = f.map(([lab, ph, val]) => { const i = mkEl('input', 'cq-in'); i.placeholder = lab + (ph ? '  —  ' + ph : ''); i.value = val; i.maxLength = 120; b3.appendChild(i); return i; });
+    const r3 = mkEl('div', 'cq-row'); r3.style.marginTop = '6px';
+    const add = mkEl('button', 'btn', cqEdit >= 0 ? '💾 Save changes' : '＋ Add question'); add.style.padding = '8px 18px'; add.style.fontSize = '15px';
+    const doAdd = () => {
+      const v = ins.map(i => i.value.trim()); const wr = v.slice(2).filter(x => x && x !== v[1]);
+      if (!v[0] || !v[1] || !wr.length) { cqMsg = 'A question needs the question text, the correct answer and at least one wrong answer.'; renderCustQ(); return; }
+      const rec = [v[0], v[1], ...wr];
+      if (cqEdit >= 0) { set.questions[cqEdit] = rec; cqEdit = -1; cqMsg = 'Saved.'; }
+      else { if (set.questions.length >= 1000) { cqMsg = 'That set is full (1000 questions).'; renderCustQ(); return; } set.questions.push(rec); cqMsg = 'Added. (' + set.questions.length + ' in this set)'; }
+      saveCustomSets(); renderCustQ(); const first = $('cqBody').querySelector('.cq-box:nth-of-type(3) input'); if (first) first.focus();
+    };
+    add.addEventListener('click', doAdd); ins.forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') doAdd(); }));
+    r3.appendChild(add);
+    if (cqEdit >= 0) { const cx = mkEl('button', 'cq-x', 'Cancel'); cx.addEventListener('click', () => { cqEdit = -1; cqMsg = ''; renderCustQ(); }); r3.appendChild(cx); }
+    b3.append(r3); body.appendChild(b3);
+    // bulk
+    const b4 = mkEl('div', 'cq-box'); b4.appendChild(mkEl('h3', null, 'ADD MANY AT ONCE (PASTE OR COPY OUT)'));
+    b4.appendChild(mkEl('div', 'sub', 'One question per line:  Question | Correct answer | Wrong 1 | Wrong 2 | Wrong 3   (use | or a Tab between the parts; wrong 2 and 3 are optional).'));
+    const ta = mkEl('textarea', 'cq-in'); ta.placeholder = 'What is 7 x 8? | 56 | 54 | 48 | 64\nCapital of Canada? | Ottawa | Toronto | Montreal';
+    const r4 = mkEl('div', 'cq-row');
+    const ba = mkEl('button', 'btn', '＋ Add these'); ba.style.padding = '8px 18px'; ba.style.fontSize = '15px';
+    ba.addEventListener('click', () => {
+      let ok = 0, bad = 0;
+      ta.value.split(/\r?\n/).forEach(line => { if (!line.trim()) return; const r = parseQLine(line); if (r && set.questions.length < 1000) { set.questions.push(r); ok++; } else bad++; });
+      cqMsg = 'Added ' + ok + ' question' + (ok === 1 ? '' : 's') + (bad ? ' • skipped ' + bad + ' line' + (bad === 1 ? '' : 's') + ' that were missing an answer or a wrong answer' : '') + '.';
+      saveCustomSets(); renderCustQ();
+    });
+    const bx = mkEl('button', 'cq-x', 'Copy this set out as text'); bx.addEventListener('click', () => { ta.value = set.questions.map(r => r.join(' | ')).join('\n'); cqMsg = 'Exported below — copy it to share or back it up.'; $('cqMsg') && ($('cqMsg').textContent = cqMsg); });
+    r4.append(ba, bx); b4.append(ta, r4); body.appendChild(b4);
+    // list
+    const b5 = mkEl('div', 'cq-box'); b5.appendChild(mkEl('h3', null, 'QUESTIONS IN THIS SET (' + set.questions.length + ')'));
+    set.questions.forEach((r, i) => {
+      const li = mkEl('div', 'cq-q'); li.appendChild(mkEl('span', 't', r[0] + '  →  ' + r[1]));
+      const e1 = mkEl('button', 'cq-x', '✎'); e1.title = 'Edit'; e1.addEventListener('click', () => { cqEdit = i; cqMsg = ''; renderCustQ(); window.scrollTo(0, 0); $('custQ').scrollTop = 0; });
+      const d1 = mkEl('button', 'cq-x', '✕'); d1.title = 'Delete'; d1.addEventListener('click', () => { set.questions.splice(i, 1); if (cqEdit === i) cqEdit = -1; saveCustomSets(); renderCustQ(); });
+      li.append(e1, d1); b5.appendChild(li);
+    });
+    if (!set.questions.length) b5.appendChild(mkEl('div', 'sub', 'Nothing here yet.'));
+    body.appendChild(b5);
+  }
+  const m = mkEl('div', 'cq-msg', cqMsg); m.id = 'cqMsg'; body.insertBefore(m, body.firstChild);
+}
+function openCustQ() { state = 'custq'; hideAll(); cqArm = false; renderCustQ(); $('custQ').classList.add('show'); $('custQ').scrollTop = 0; }
+function closeCustQ() { cqArm = false; showMenu(); }
+$('btnCustQ').addEventListener('click', () => { ensureAudio(); sfx.click(); openCustQ(); });
+$('cqBack').addEventListener('click', () => { sfx.click(); closeCustQ(); });
 
 /* =====================================================================
    ADMIN PANEL  (code is set in config.js)
@@ -2272,6 +2646,8 @@ const SETTING_DEFS = [
   { key: 'terrain', label: 'Terrain difficulty', type: 'levels' },
   { key: 'difficulty', label: 'Question pace', desc: 'Harder = questions come more often and the first terrain is tighter.', type: 'select',
     options: WQ_CONFIG.difficulties.map((d, i) => [i, d.name]) },
+  { key: 'paths3', label: 'Three-path questions', desc: 'Wave, Swing, Ship and UFO only: sometimes a question has THREE answers with two rods.', type: 'select',
+    options: [[0, 'Off'], [1, 'Sometimes'], [2, 'Often']] },
   { key: 'fastRespawn', label: 'Faster respawn', desc: 'Restart almost instantly after a crash.', type: 'toggle' },
   { key: 'spikeAfter', label: 'Spiky tunnels start after', desc: 'After this many questions even the right tunnel gets spikes, and wrong ones get more.', type: 'select',
     options: [[0, 'Never'], [5, '5 questions'], [8, '8 questions'], [12, '12 questions'], [20, '20 questions']] },
@@ -2338,7 +2714,7 @@ function renderSettings() {
   const h = document.createElement('div'); h.className = 'set-sec'; h.textContent = 'DATA'; list.appendChild(h);
   const row = document.createElement('div'); row.className = 'set-row';
   const left = document.createElement('div'); const lb = document.createElement('div'); lb.className = 'lb'; lb.textContent = 'Reset progress';
-  const ds = document.createElement('div'); ds.className = 'ds'; ds.textContent = 'Deletes your coins, shop items and best scores. Settings are kept.';
+  const ds = document.createElement('div'); ds.className = 'ds'; ds.textContent = 'Deletes your coins, shop items and best scores. Settings and your own questions are kept.';
   left.append(lb, ds);
   const rb = document.createElement('button'); rb.className = 'tg'; rb.style.background = 'rgba(255,77,109,.35)'; rb.textContent = 'Reset';
   rb.addEventListener('click', () => {
@@ -2394,8 +2770,8 @@ window.__wq = {
   get coins() { return coins; }, set coins(v) { coins = v; saveShop(); },
   corr: x => { corr(x); return [_top, _bot]; },
   setBot(v) { botHold = v; }, tap() { taps++; },
-  start(i, mode, speed) { if (mode) selMode = mode; if (speed != null) selSpeed = speed; startGame(getSets()[i]); },
-  openShop, tileClick, SHOP, eq, MID, get MODE() { return MODE; }, get S() { return S; }, get solids() { return solids; }, genCustom, spikeHit, profileAt, TERR_LEVELS, genNormal, newWorld, getW: () => w, ADM, get ADMIN_CODE() { return ADMIN_CODE; }, openAdmin, openLogin, tryAdminLogin, renderAdmin, adminAsk, addCodes, encodeSection, decodeSection, edBlank, startTest, get TL() { return TL; }, get ed() { return ed; }, set ed(v) { ed = v; }, get testing() { return testing; },
+  start(i, mode, speed, size) { if (mode) selMode = mode; if (size) selSize = size; else if (mode) selSize = 'normal'; if (speed != null) selSpeed = speed; startGame(getSets()[i]); },
+  openShop, tileClick, SHOP, eq, MID, get MODE() { return MODE; }, get S() { return S; }, get solids() { return solids; }, genCustom, spikeHit, profileAt, TERR_LEVELS, genNormal, newWorld, getW: () => w, CST, saveCST, CUSTOM_SETS, openCustQ, openCustEdit, resolveMode, evGeom, get customImg() { return customImg; }, ADM, get ADMIN_CODE() { return ADMIN_CODE; }, openAdmin, openLogin, tryAdminLogin, renderAdmin, adminAsk, addCodes, encodeSection, decodeSection, edBlank, startTest, get TL() { return TL; }, get ed() { return ed; }, set ed(v) { ed = v; }, get testing() { return testing; },
 };
 })();
 </script>

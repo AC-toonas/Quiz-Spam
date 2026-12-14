@@ -12,6 +12,9 @@
      gapMult             corridor height multiplier (bigger = easier)
      spikeH              height of question-tunnel spikes (fraction of the tunnel)
      swing: true         Swingcopter style (K = pull strength, umax = max swing speed)
+     hold: true          (with swing) Ship style: HOLD to rise instead of click to flip. Kdown = sinking strength
+     ufo: true           UFO style (jump = hop strength, G = gravity, ucap = max fall speed)
+     mini: {...}         the values the 'Mini' size changes. Anything listed here replaces the normal value.
      surface: true       Ball / Spider style (G = gravity, ucap = max fall speed)
    The 'id' values and which style a mode uses (swing / surface / neither) are used by
    the game's code, so keep those as they are.
@@ -24,15 +27,27 @@
 window.WQ_MODES = {
   modes: [
     { id: 'wave',  name: 'Wave',        icon: '〰️', desc: 'Hold = up, let go = down. Classic 45° wave.',
-      slope: 1, iconScale: 1, hitR: 6.5, maxSlope: 0.88, gapMult: 1, spikeH: 0.29, swing: false },
-    { id: 'mini',  name: 'Mini Wave',   icon: '📐', desc: 'Hold = up, let go = down, but much steeper (60°): more up and down!',
-      slope: Math.tan(60 * Math.PI / 180), iconScale: 0.72, hitR: 5, maxSlope: 1.45, gapMult: 1, spikeH: 0.27, swing: false },
+      slope: 1, iconScale: 1, hitR: 6.5, maxSlope: 0.88, gapMult: 1, spikeH: 0.29, swing: false,
+      mini: { desc: 'Mini wave: much steeper (60°), so you zig-zag up and down more.',
+              slope: Math.tan(60 * Math.PI / 180), iconScale: 0.72, hitR: 5, maxSlope: 1.45, spikeH: 0.27 } },
     { id: 'swing', name: 'Swingcopter', icon: '🚁', desc: 'Click / tap / Space flips gravity. You swing with momentum instead of turning instantly.',
-      slope: 0, iconScale: 1, hitR: 6.5, maxSlope: 0.8, gapMult: 1.18, spikeH: 0.22, swing: true, K: 0.0122, umax: 1.1 },
+      slope: 0, iconScale: 1, hitR: 6.5, maxSlope: 0.8, gapMult: 1.18, spikeH: 0.22, swing: true, K: 0.0122, umax: 1.1,
+      mini: { desc: 'Mini swing: snappier and steeper swings.',
+              iconScale: 0.72, hitR: 5, K: 0.018, umax: 1.7, maxSlope: 1.1, spikeH: 0.2 } },
+    { id: 'ship',  name: 'Ship',        icon: '🚀', desc: 'HOLD to rise, let go to sink. You glide with momentum, like a rocket.',
+      slope: 0, iconScale: 1, hitR: 6.5, maxSlope: 0.8, gapMult: 1.18, spikeH: 0.22, swing: true, hold: true, K: 0.0125, Kdown: 0.0095, umax: 1.0,
+      mini: { desc: 'Mini ship: stronger thrust, so it climbs and dives much more steeply.',
+              iconScale: 0.72, hitR: 5, K: 0.019, Kdown: 0.015, umax: 1.6, maxSlope: 1.1, spikeH: 0.2 } },
+    { id: 'ufo',   name: 'UFO',         icon: '🛸', desc: 'Each click is a hop (like Flappy Bird). Gravity pulls you down between hops.',
+      slope: 0, iconScale: 1, hitR: 6.5, maxSlope: 0.6, gapMult: 1.25, spikeH: 0.2, ufo: true, jump: 1.0, G: 0.012, ucap: 1.25,
+      mini: { desc: 'Mini UFO: bigger, snappier hops and heavier gravity.',
+              iconScale: 0.72, hitR: 5, jump: 1.35, G: 0.021, ucap: 1.8, maxSlope: 0.9, spikeH: 0.18 } },
     { id: 'ball',  name: 'Ball',        icon: '🔴', desc: 'Click flips gravity — you FALL to the other side. Dodge spikes and blocks!',
-      slope: 0, iconScale: 1, hitR: 10, maxSlope: 0.3, gapMult: 1, spikeH: 0.26, swing: false, surface: true, G: 0.03, ucap: 3.2 },
-    { id: 'spider', name: 'Spider',     icon: '🕷️', desc: 'Click to TELEPORT instantly to the other side. Dodge spikes and blocks!',
-      slope: 0, iconScale: 1, hitR: 10, maxSlope: 0.3, gapMult: 1, spikeH: 0.26, swing: false, surface: true, G: 0.03, ucap: 3.2 },
+      slope: 0, iconScale: 1, hitR: 10, maxSlope: 0.3, gapMult: 1, spikeH: 0.26, swing: false, surface: true, G: 0.03, ucap: 3.2,
+      mini: { desc: 'Mini ball: a smaller ball, so it fits through tighter gaps.', iconScale: 0.72, hitR: 7 } },
+    { id: 'spider', name: 'Spider',     icon: '🕷️', desc: 'Click to teleport to the other side. Spikes in the way will still kill you on the way through!',
+      slope: 0, iconScale: 1, hitR: 10, maxSlope: 0.3, gapMult: 1, spikeH: 0.26, swing: false, surface: true, G: 0.03, ucap: 3.2,
+      mini: { desc: 'Mini spider: a smaller spider (still dies to spikes on the way through).', iconScale: 0.72, hitR: 7 } },
   ],
   speeds: [
     { id: 'slow',   label: 'Slow',   mult: 0.6, coins: 5,  gap: 1 },

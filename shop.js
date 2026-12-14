@@ -16,6 +16,8 @@
                    theme                  : hue, b (button colours) and vars (CSS colours)
                  Trail styles and icon shapes are drawn by the game, so new ids there
                  need code; you can freely change names and prices though.
+   custom: true - a special item: once bought it opens a colour picker (or, for icon shape,
+                  an image upload / pixel editor). Change its price like any other item.
    order       - the order of the shop tabs.
    defaults    - the item every player has equipped at the start (must be price 0).
    ===================================================================== */
@@ -32,6 +34,7 @@ window.WQ_SHOP = {
     { id: 'purple', name: 'Purple', price: 60,  color: '#b46bff' },
     { id: 'black',  name: 'Shadow', price: 60,  color: '#1a1a24' },
     { id: 'rainbow',name: 'Rainbow',price: 250, color: '#ffffff', rainbow: true },
+    { id: 'custom', name: 'Custom colour', price: 1500, custom: true },      // opens a colour picker once bought
   ]},
   trailColor: { label: 'Trail colour', emoji: '🌈', items: [
     { id: 'subject', name: 'Subject colour', price: 0, color: null },
@@ -43,6 +46,7 @@ window.WQ_SHOP = {
     { id: 'red',    name: 'Red',    price: 50, color: '#ff4d6d' },
     { id: 'purple', name: 'Purple', price: 50, color: '#b46bff' },
     { id: 'white',  name: 'White',  price: 60, color: '#ffffff' },
+    { id: 'custom', name: 'Custom colour', price: 1200, custom: true },
   ]},
   trailStyle: { label: 'Trail style', emoji: '✨', items: [
     { id: 'solid',   name: 'Solid',   price: 0 },
@@ -58,6 +62,7 @@ window.WQ_SHOP = {
     { id: 'arrow',    name: 'Arrow',    price: 100 },
     { id: 'rocket',   name: 'Rocket',   price: 150 },
     { id: 'star',     name: 'Star',     price: 200 },
+    { id: 'custom',   name: 'Custom icon', price: 3000, custom: true },       // upload an image or draw pixels once bought
   ]},
   crash: { label: 'Crash effect', emoji: '💥', items: [
     { id: 'shatter',   name: 'Shatter',   price: 0,   emoji: '🧩' },
@@ -78,6 +83,7 @@ window.WQ_SHOP = {
     { id: 'gold',   name: 'Gold',     price: 100, hue: 45 },
     { id: 'mono',   name: 'Mono',     price: 120, hue: 220, sat: 0.04 },
     { id: 'rainbow',name: 'Rainbow',  price: 250, rainbow: true },
+    { id: 'custom', name: 'Custom colour', price: 1500, custom: true },
   ]},
   theme: { label: 'Website theme', emoji: '🖼️', items: [
     { id: 'night',  name: 'Night',  price: 0,   hue: 235, b: ['#5b6bff', '#3b3fd8'], vars: { '--b1': '#5b6bff', '--b2': '#3b3fd8', '--ov': 'rgba(8,6,28,.72)', '--t1': '#34e0ff', '--t2': '#b46bff', '--t3': '#ff6b8b', '--t4': '#ffd166', '--sel': '#ffd166', '--pagebg': '#0b0820' } },
