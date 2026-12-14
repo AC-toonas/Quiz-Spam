@@ -441,7 +441,7 @@ function load(key, def) { try { const v = localStorage.getItem(key); return v ==
    SETTINGS
    ===================================================================== */
 const DEF_SET = Object.assign({ volume: 70, fastRespawn: false, shake: true, deathFx: true, flash: true, crashText: true, attemptText: true,
-                  bigText: false, fps: false, hitbox: false, autoPause: true, spikeAfter: 8, difficulty: 1, customFreq: 1, terrain: 4, paths3: 1 }, WQ_CONFIG.defaultSettings || {});
+                  bigText: false, fps: false, hitbox: false, autoPause: true, spikeAfter: 8, difficulty: 1, customFreq: 1, terrain: 4, paths3: 2 }, WQ_CONFIG.defaultSettings || {});
 const S = Object.assign({}, DEF_SET);
 try { Object.assign(S, JSON.parse(load('wq_settings', '{}'))); } catch (e) {}
 const ADMIN_CODE = /^\d{4}$/.test(String(WQ_CONFIG.adminCode || '')) ? String(WQ_CONFIG.adminCode) : null;
@@ -976,10 +976,10 @@ function evGeom(n) {                 // n answer tunnels split by n-1 rods
 }
 function pickPathCount(q) {
   if (MODE.surface || testing) return 2;
-  const pr = [0, 0.3, 0.6][clamp(S.paths3 | 0, 0, 2)];
+  const pr = [0, 0.4, 0.7, 1][clamp(S.paths3 | 0, 0, 3)];
   if (!pr || q.wrong.length < 2) return 2;
   const seen = stats.answered + w.events.filter(e => !e.resolved).length;
-  return seen >= 2 && Math.random() < pr ? 3 : 2;
+  return seen >= 1 && Math.random() < pr ? 3 : 2;
 }
 function genEvent() {
   const sp = speedAt(w.gx);
@@ -1336,7 +1336,9 @@ function stepPlay(dt) {
       if (MODE.swing || MODE.ufo) {
         if (MODE.ufo) p.u = Math.min(MODE.ucap, p.u + MODE.G * d);
         else p.u = clamp(p.u + p.dir * (p.dir > 0 && MODE.Kdown ? MODE.Kdown : MODE.K) * d, -MODE.umax, MODE.umax);
+        const py0 = p.y;
         p.y += p.u * d;
+        resolveMom(py0);
         if (p.x - trail[trail.length - 1].x >= 9) trail.push({ x: p.x, y: p.y });
       } else p.y += p.dir * MODE.slope * d;
     }
@@ -1412,15 +1414,30 @@ function spikeAny() {              // is the player touching any spike right now
   for (const s of w.haz) { if (Math.abs(s.x - p.x) > 100) continue; if (spikeHit(s)) return true; }
   return false;
 }
+let momCrash = false;
+function resolveMom(prevY) {        // Swing / Ship / UFO: floors, ceilings, blocks and rods are solid surfaces you can rest on
+  corr(p.x); let lo = _top, hi = _bot;
+  gatherSolids(p.x, RW);
+  for (const q of solids) {
+    if (prevY + RW <= q[0] + TOL) hi = Math.min(hi, q[0]);          // box is below: stand on top of it
+    else if (prevY - RW >= q[1] - TOL) lo = Math.max(lo, q[1]);     // box is above: bump the underside
+    else { momCrash = true; return; }                               // ran into the side of a box
+  }
+  const mn = lo + RW, mx = hi - RW;
+  if (mn > mx + 0.5) { momCrash = true; return; }                   // squashed
+  if (p.y > mx) { p.y = mx; if (p.u > 0) p.u = 0; }
+  else if (p.y < mn) { p.y = mn; if (p.u < 0) p.u = 0; }
+}
 function hit() {
-  if (!MODE.surface) { corr(p.x); if (p.y - RW < _top || p.y + RW > _bot) return true; }
+  if (momCrash) { momCrash = false; return true; }
+  if (!MODE.surface && !MOM()) { corr(p.x); if (p.y - RW < _top || p.y + RW > _bot) return true; }
   for (const ev of w.events) {
     if (p.x < ev.splitX - 20 || p.x > ev.tunnelEnd + 20) continue;
-    if (!MODE.surface) { const h = rodHalf(ev, p.x); if (h > 0) for (const ry of ev.rods) if (Math.abs(p.y - ry) < h + RW) return true; }
+    if (!MODE.surface && !MOM()) { const h = rodHalf(ev, p.x); if (h > 0) for (const ry of ev.rods) if (Math.abs(p.y - ry) < h + RW) return true; }
     for (const s of ev.spikes) if (spikeHit(s)) return true;
   }
   for (const s of w.haz) { if (Math.abs(s.x - p.x) > 100) continue; if (spikeHit(s)) return true; }
-  if (!MODE.surface) for (const b of w.blocks) { if (p.x + RW > b.x0 && p.x - RW < b.x1 && p.y + RW > b.a && p.y - RW < b.b) return true; }
+  if (!MODE.surface && !MOM()) for (const b of w.blocks) { if (p.x + RW > b.x0 && p.x - RW < b.x1 && p.y + RW > b.a && p.y - RW < b.b) return true; }
   return false;
 }
 
@@ -2647,7 +2664,7 @@ const SETTING_DEFS = [
   { key: 'difficulty', label: 'Question pace', desc: 'Harder = questions come more often and the first terrain is tighter.', type: 'select',
     options: WQ_CONFIG.difficulties.map((d, i) => [i, d.name]) },
   { key: 'paths3', label: 'Three-path questions', desc: 'Wave, Swing, Ship and UFO only: sometimes a question has THREE answers with two rods.', type: 'select',
-    options: [[0, 'Off'], [1, 'Sometimes'], [2, 'Often']] },
+    options: [[0, 'Off'], [1, 'Sometimes'], [2, 'Often'], [3, 'Always']] },
   { key: 'fastRespawn', label: 'Faster respawn', desc: 'Restart almost instantly after a crash.', type: 'toggle' },
   { key: 'spikeAfter', label: 'Spiky tunnels start after', desc: 'After this many questions even the right tunnel gets spikes, and wrong ones get more.', type: 'select',
     options: [[0, 'Never'], [5, '5 questions'], [8, '8 questions'], [12, '12 questions'], [20, '20 questions']] },
